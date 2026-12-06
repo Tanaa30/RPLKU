@@ -12,7 +12,8 @@ type Screen =
   | "detail"
   | "seats"
   | "checkout"
-  | "success";
+  | "success"
+  | "admin";
 
 type Movie = {
   id: string;
@@ -27,7 +28,7 @@ type Movie = {
   trailer?: string;
 };
 
-const movies: Movie[] = [
+const seedMovies: Movie[] = [
   { id: "tunggu-aku-sukses-nanti", title: "Tunggu Aku Sukses Nanti", image: `${A}/2860f.png`, tag: "PRE-SALE", chain: "XXI", genre: "Drama", rating: "R 13+", duration: "1 jam 59 menit", synopsis: "Perjalanan seorang anak muda yang mengejar mimpinya, sembari belajar arti rumah dan orang-orang yang selalu menunggunya.", trailer: "https://youtu.be/Un3tacgTEFA?si=-hGahE6UptXImP--" },
   { id: "miracle-in-cell-no-7", title: "2nd miracle in cell no. 7", image: `${A}/db97e.png`, tag: "NOW SHOWING", chain: "Cinepolis", genre: "Drama", rating: "R 13+", duration: "2 jam 12 menit", synopsis: "Seorang ayah yang salah tuduh kembali diadili, sementara sang anak berusaha membebaskan dirinya dari balik jeruji." },
   { id: "cinta-dalam-ikhlas", title: "Cinta Dalam Ikhlas", image: `${A}/90c81.png`, tag: "NOW SHOWING", chain: "XXI", genre: "Drama", rating: "R 13+", duration: "1 jam 48 menit", synopsis: "Kisah dua insan yang belajar bahwa melepaskan kadang menjadi bentuk cinta yang paling tulus." },
@@ -48,36 +49,30 @@ const movies: Movie[] = [
   { id: "reawaken-man", title: "Reawaken Man: The Red", image: `${A}/reawaken-man.jpg`, tag: "PRE-SALE", chain: "Cinepolis", genre: "Aksi", rating: "R 17+", duration: "1 jam 58 menit", synopsis: "Seorang pria bangkit dari kematian dengan kekuatan mematikan dan mengejar keadilan di kota yang penuh rahasia." },
 ];
 
-// Lookup aman untuk data banner promosi: kalau id salah ketik, error-nya
-// jelas saat build daripada diam-diam jadi <img src="undefined">.
-function promoMovie(id: string): Movie {
-  const movie = movies.find((item) => item.id === id);
-  if (!movie) throw new Error(`Film promo tidak ditemukan: ${id}`);
-  return movie;
-}
-
 const TICKET_PRICE = 20000;
 
 // Banner promosi di halaman Home. Tiap slide punya copywriting sendiri,
-// tapi filmnya diambil dari daftar `movies` lewat `promoMovie()` supaya
-// poster dan data film selalu mengikuti sumber yang sama.
-const promos: { movie: Movie; pill: string; headline: string[]; blurb: string; cta: string }[] = [
+// tapi filmnya di-resolve terhadap daftar film yang sedang berlaku saat
+// render. Dulu objek filmnya dipegang langsung di sini, sehingga film yang
+// dihapus lewat panel admin tetap tampil di banner; kini cukup id, dan
+// promo yang filmnya sudah tidak ada otomatis gugur dari daftar.
+const promoDefs: { movieId: string; pill: string; headline: string[]; blurb: string; cta: string }[] = [
   {
-    movie: promoMovie("tunggu-aku-sukses-nanti"),
+    movieId: "tunggu-aku-sukses-nanti",
     pill: "PRE-SALE SUDAH DIBUKA",
     headline: ["Cerita yang dekat,", "di layar yang besar."],
     blurb: "Tunggu Aku Sukses Nanti segera tayang. Amankan kursimu sekarang.",
     cta: "Lihat jadwal",
   },
   {
-    movie: promoMovie("spiderman-brand-new-day"),
+    movieId: "spiderman-brand-new-day",
     pill: "PRE-SALE MULAI HARI INI",
     headline: ["Semua berubah,", "di hari yang baru."],
     blurb: "Peter Parker memulai lembaran baru dengan musuh yang tak lagi ia kenali.",
     cta: "Pesan tiket",
   },
   {
-    movie: promoMovie("frozen-3"),
+    movieId: "frozen-3",
     pill: "TAYANG PERDANA",
     headline: ["Dingin kembali,", "misteri makin dalam."],
     blurb: "Ancaman baru dari utara memaksa Anna dan Elsa menghadapi kekuatan tua Arendelle.",
@@ -191,8 +186,33 @@ const seedReviews: Review[] = [
 ];
 
 const WATCHLIST_KEY = "tix-watchlist";
+const MOVIES_KEY = "tix-movies";
+const CITY_KEY = "tix-city";
 
-const authPosters = movies.map(({ title, image }) => ({ title, image }));
+// Nomor handphone yang membuka panel admin pada mode login. Dipilih khusus
+// supaya tidak bentrok dengan nomor uji yang sudah ada di form.
+const ADMIN_PHONE = "8999999999";
+
+// Muat daftar film dari localStorage. Lolos validasi bentuk dulu, bukan hanya
+// JSON.parse, supaya storage yang korup membuat aplikasi kembali ke daftar
+// awal alih-alih crash saat render.
+const isMovie = (value: unknown): value is Movie =>
+  !!value &&
+  typeof value === "object" &&
+  typeof (value as Movie).id === "string" &&
+  typeof (value as Movie).title === "string" &&
+  typeof (value as Movie).image === "string";
+
+const loadMovies = (): Movie[] => {
+  try {
+    const stored = localStorage.getItem(MOVIES_KEY);
+    if (!stored) return seedMovies;
+    const parsed: unknown = JSON.parse(stored);
+    return Array.isArray(parsed) && parsed.every(isMovie) ? (parsed as Movie[]) : seedMovies;
+  } catch {
+    return seedMovies;
+  }
+};
 
 function HeartIcon({ filled }: { filled: boolean }) {
   return (
@@ -241,15 +261,29 @@ function Icon({ name, className = "" }: { name: "search" | "bell" | "home" | "pi
 function Auth({
   mode,
   go,
+  movies,
+  onAdmin,
 }: {
   mode: "login" | "register" | "reset";
   go: (screen: Screen) => void;
+  movies: Movie[];
+  onAdmin: () => void;
 }) {
   const [showPassword, setShowPassword] = useState(false);
+  const [phone, setPhone] = useState(mode === "login" ? "8123456789" : "");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    go(mode === "reset" ? "login" : "home");
+    if (mode === "reset") {
+      go("login");
+      return;
+    }
+    // Nomor admin langsung membuka panel kelola film, bukan halaman utama.
+    if (mode === "login" && phone.replace(/\D/g, "") === ADMIN_PHONE) {
+      onAdmin();
+      return;
+    }
+    go("home");
   };
 
   const titles = {
@@ -257,6 +291,8 @@ function Auth({
     register: "Daftar CINETIX",
     reset: "Reset Password",
   };
+
+  const authPosters = movies.map(({ title, image }) => ({ title, image }));
 
   return (
     <main className="auth-page">
@@ -291,7 +327,13 @@ function Auth({
             Nomor handphone
             <div className="phone-input">
               <span>+62</span>
-              <input required inputMode="tel" defaultValue={mode === "login" ? "8123456789" : ""} placeholder="812 3456 7890" />
+              <input
+                required
+                inputMode="tel"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="812 3456 7890"
+              />
             </div>
           </label>
           {mode !== "reset" && (
@@ -344,6 +386,7 @@ function Shell({
   setDark,
   query,
   onQuery,
+  isAdmin,
 }: {
   children: React.ReactNode;
   screen: Screen;
@@ -352,11 +395,15 @@ function Shell({
   setDark: (dark: boolean) => void;
   query: string;
   onQuery: (value: string) => void;
+  isAdmin: boolean;
 }) {
+  // Menu Admin hanya muncul setelah login memakai nomor khusus, supaya
+  // pengguna biasa tidak melihat pintu masuk panel kelola film.
   const nav = [
     { id: "home" as Screen, label: "Home" },
     { id: "cinemas" as Screen, label: "Bioskop" },
     { id: "tickets" as Screen, label: "Tiket" },
+    ...(isAdmin ? [{ id: "admin" as Screen, label: "Admin" }] : []),
   ];
   return (
     <div className={`app-shell ${dark ? "dark" : ""}`}>
@@ -400,7 +447,7 @@ function Shell({
         </header>
         {children}
       </div>
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" style={{ gridTemplateColumns: `repeat(${nav.length}, 1fr)` }}>
         {nav.map((item) => (
           <button className={screen === item.id ? "active" : ""} key={item.id} onClick={() => go(item.id)}>
             <span>{item.id === "home" ? "⌂" : item.id === "cinemas" ? "▦" : "▱"}</span>{item.label}
@@ -414,18 +461,32 @@ function Shell({
 // Banner promosi yang bisa digeser (drag / swipe) ke kanan-kiri, plus
 // tombol panah dan titik navigasi. Gerakannya memakai Pointer Events sehingga
 // mouse dan sentuhan layar memakai jalur kode yang sama.
-function PromoBanner({ openDetail }: { openDetail: (movie: Movie) => void }) {
+function PromoBanner({ openDetail, movies }: { openDetail: (movie: Movie) => void; movies: Movie[] }) {
   const [index, setIndex] = useState(0);
   const [dragOffset, setDragOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startX = useRef(0);
   const draggingRef = useRef(false);
 
+  // Resolve id promo terhadap daftar film yang sedang berlaku. Film yang
+  // dihapus lewat panel admin ikut hilang dari banner, dan promo yang
+  // filmnya sudah tidak ada gugur tanpa membuat render crash.
+  type Promo = (typeof promoDefs)[number] & { movie: Movie };
+  const promos: Promo[] = [];
+  for (const def of promoDefs) {
+    const movie = movies.find((item) => item.id === def.movieId);
+    if (movie) promos.push({ ...def, movie });
+  }
+
   const count = promos.length;
+  // Indeks di-clamp supaya menghapus film yang sedang tampil tidak membuat
+  // promos[index] menjadi undefined saat render.
+  const activeIndex = count === 0 ? 0 : Math.min(index, count - 1);
   const widthRef = useRef(0);
   const trackRef = useRef<HTMLDivElement>(null);
 
   const goTo = (next: number) => {
+    if (count === 0) return;
     // Wrap-around: geser ke kanan di slide terakhir kembali ke awal.
     setIndex((next + count) % count);
     setDragOffset(0);
@@ -467,19 +528,24 @@ function PromoBanner({ openDetail }: { openDetail: (movie: Movie) => void }) {
     // ikut terbaca sebagai geseran.
     const threshold = width * 0.2;
     setDragOffset(0);
-    if (delta <= -threshold) setIndex((index + 1) % count);
-    else if (delta >= threshold) setIndex((index - 1 + count) % count);
+    if (count === 0) return;
+    if (delta <= -threshold) setIndex((activeIndex + 1) % count);
+    else if (delta >= threshold) setIndex((activeIndex - 1 + count) % count);
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      goTo(index - 1);
+      goTo(activeIndex - 1);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      goTo(index + 1);
+      goTo(activeIndex + 1);
     }
   };
+
+  // Semua film promo sudah terhapus: jangan render banner sama sekali
+  // daripada menampilkan carousel kosong dengan modulo nol.
+  if (count === 0) return null;
 
   return (
     <section className="hero" aria-roledescription="carousel" aria-label="Banner promosi">
@@ -489,7 +555,7 @@ function PromoBanner({ openDetail }: { openDetail: (movie: Movie) => void }) {
         tabIndex={0}
         role="group"
         aria-roledescription="slide"
-        aria-label={`Slide ${index + 1} dari ${count}: ${promos[index].movie.title}`}
+        aria-label={`Slide ${activeIndex + 1} dari ${count}: ${promos[activeIndex].movie.title}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -501,7 +567,7 @@ function PromoBanner({ openDetail }: { openDetail: (movie: Movie) => void }) {
           style={{ transform: `translateX(calc(-${index * 100}% + ${dragging ? dragOffset : 0}px))` }}
         >
           {promos.map((promo, i) => (
-            <article className="hero-slide" key={promo.movie.id} aria-hidden={i !== index}>
+            <article className="hero-slide" key={promo.movie.id} aria-hidden={i !== activeIndex}>
               <div className="hero-copy">
                 <span className="pill yellow">{promo.pill}</span>
                 <h1>
@@ -513,7 +579,7 @@ function PromoBanner({ openDetail }: { openDetail: (movie: Movie) => void }) {
                 <button
                   className="hero-cta"
                   onClick={() => openDetail(promo.movie)}
-                  tabIndex={i === index ? 0 : -1}
+                  tabIndex={i === activeIndex ? 0 : -1}
                 >
                   {promo.cta}
                 </button>
@@ -536,9 +602,9 @@ function PromoBanner({ openDetail }: { openDetail: (movie: Movie) => void }) {
           <button
             key={promo.movie.id}
             role="tab"
-            aria-selected={i === index}
+            aria-selected={i === activeIndex}
             aria-label={promo.movie.title}
-            className={i === index ? "active" : ""}
+            className={i === activeIndex ? "active" : ""}
             onClick={() => goTo(i)}
           />
         ))}
@@ -555,6 +621,7 @@ function Home({
   onQuery,
   city,
   onCity,
+  movies,
 }: {
   watchlist: string[];
   toggleWatchlist: (id: string) => void;
@@ -563,6 +630,7 @@ function Home({
   onQuery: (value: string) => void;
   city: City;
   onCity: (id: string) => void;
+  movies: Movie[];
 }) {
   const [filter, setFilter] = useState("Semua Film");
   const [pickingCity, setPickingCity] = useState(false);
@@ -610,7 +678,7 @@ function Home({
           ))}
         </div>
       )}
-      <PromoBanner openDetail={openDetail} />
+      <PromoBanner openDetail={openDetail} movies={movies} />
       <section className="section-heading">
         <div>
           <span className="eyebrow">{term ? "HASIL PENCARIAN" : filter === "Watchlist" ? "WATCHLIST SAYA" : "PILIHAN MINGGU INI"}</span>
@@ -979,6 +1047,168 @@ function Cinemas({ city }: { city: City }) {
   );
 }
 
+function Admin({
+  movies,
+  onAdd,
+  onRemove,
+  onReset,
+  go,
+}: {
+  movies: Movie[];
+  onAdd: (movie: Movie) => void;
+  onRemove: (id: string) => void;
+  onReset: () => void;
+  go: (screen: Screen) => void;
+}) {
+  const [form, setForm] = useState({
+    title: "",
+    genre: "Aksi",
+    chain: "XXI",
+    tag: "NOW SHOWING",
+    rating: "R 13+",
+    duration: "",
+    synopsis: "",
+    image: "",
+  });
+  const [error, setError] = useState("");
+
+  const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const title = form.title.trim();
+    const duration = form.duration.trim();
+    const synopsis = form.synopsis.trim();
+    if (!title) {
+      setError("Judul film wajib diisi.");
+      return;
+    }
+    if (!duration) {
+      setError("Durasi wajib diisi.");
+      return;
+    }
+    if (!synopsis) {
+      setError("Sinopsis wajib diisi.");
+      return;
+    }
+    if (movies.some((movie) => movie.title.toLowerCase() === title.toLowerCase())) {
+      setError(`Film "${title}" sudah ada di daftar.`);
+      return;
+    }
+
+    // Id dibuat dari judul, tapi diberi sufiks waktu kalau slug-nya sudah
+    // terpakai, supaya dua judul berbeda yang menghasilkan slug sama tidak
+    // saling menimpa.
+    let id = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!id || movies.some((movie) => movie.id === id)) id = `film-${Date.now()}`;
+
+    onAdd({
+      id,
+      title,
+      image: form.image.trim() || `${A}/2860f.png`,
+      tag: form.tag,
+      chain: form.chain,
+      genre: form.genre,
+      rating: form.rating,
+      duration,
+      synopsis,
+    });
+    setForm((current) => ({ ...current, title: "", duration: "", synopsis: "", image: "" }));
+    setError("");
+  };
+
+  return (
+    <main className="content">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">MODE ADMIN</span>
+          <h1>Kelola film</h1>
+        </div>
+        <button onClick={onReset}>Reset daftar awal</button>
+      </div>
+
+      <div className="admin-grid">
+        <section className="admin-panel">
+          <h2 className="subheading">Tambah film baru</h2>
+          <form className="admin-form" onSubmit={submit}>
+            <label>
+              Judul
+              <input value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder="Judul film" maxLength={80} />
+            </label>
+            <div className="admin-row">
+              <label>
+                Genre
+                <select value={form.genre} onChange={(event) => update({ genre: event.target.value })}>
+                  {["Aksi", "Drama", "Komedi", "Animasi", "Horor", "Romansa", "Thriller"].map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+              <label>
+                Jaringan
+                <select value={form.chain} onChange={(event) => update({ chain: event.target.value })}>
+                  {["XXI", "Cinepolis"].map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="admin-row">
+              <label>
+                Rating
+                <select value={form.rating} onChange={(event) => update({ rating: event.target.value })}>
+                  {["SU", "R 13+", "R 17+"].map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+              <label>
+                Status
+                <select value={form.tag} onChange={(event) => update({ tag: event.target.value })}>
+                  {["NOW SHOWING", "PRE-SALE"].map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+            </div>
+            <label>
+              Durasi
+              <input value={form.duration} onChange={(event) => update({ duration: event.target.value })} placeholder="1 jam 50 menit" maxLength={30} />
+            </label>
+            <label>
+              Poster (URL gambar)
+              <input value={form.image} onChange={(event) => update({ image: event.target.value })} placeholder="https://... (opsional)" />
+            </label>
+            <label>
+              Sinopsis
+              <textarea value={form.synopsis} onChange={(event) => update({ synopsis: event.target.value })} rows={3} maxLength={400} placeholder="Ringkasan cerita film" />
+            </label>
+            {error && <p className="review-error">{error}</p>}
+            <button className="primary wide" type="submit">Tambah film</button>
+          </form>
+        </section>
+
+        <section className="admin-panel">
+          <h2 className="subheading">Daftar film ({movies.length})</h2>
+          <ul className="admin-list">
+            {movies.map((movie) => (
+              <li key={movie.id}>
+                <img src={movie.image} alt="" />
+                <div>
+                  <strong>{movie.title}</strong>
+                  <p>{movie.genre} · {movie.chain} · {movie.tag}</p>
+                </div>
+                <button
+                  className="admin-remove"
+                  onClick={() => onRemove(movie.id)}
+                  aria-label={`Hapus ${movie.title}`}
+                >
+                  Hapus
+                </button>
+              </li>
+            ))}
+          </ul>
+          {movies.length === 0 && (
+            <p className="admin-empty">Belum ada film. Tambahkan film pertama lewat formulir di samping.</p>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function Success({ go, ticket }: { go: (screen: Screen) => void; ticket: Ticket | null }) {
   if (!ticket) {
     return (
@@ -1013,12 +1243,24 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [dark, setDark] = useState(false);
   const [query, setQuery] = useState("");
-  // Disimpan sebagai id, bukan objeknya, supaya referensinya stabil dan
-  // tidak mudah basi kalau daftar kota berubah.
-  const [cityId, setCityId] = useState(CITIES[0].id);
+  // Disimpan sebagai id, bukan objeknya, supaya referensinya stabil dan tidak
+  // mudah basi kalau daftar kota berubah. Pilihan ikut bertahan setelah
+  // reload; id yang tidak dikenal jatuh kembali ke kota pertama.
+  const [cityId, setCityId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(CITY_KEY) ?? CITIES[0].id;
+    } catch {
+      return CITIES[0].id;
+    }
+  });
   const city = CITIES.find((item) => item.id === cityId) ?? CITIES[0];
-  const [selectedMovie, setSelectedMovie] = useState<Movie>(movies[0]);
-  const [booking, setBookingState] = useState<Booking>({ movie: movies[0], date: fullDate(0), time: "14.10", seats: ["D8"], method: "DANA" });
+  // Daftar film kini state, bukan konstanta module, supaya panel admin bisa
+  // menambah dan menghapus film. Nilai awalnya dimuat dari localStorage.
+  const [movies, setMovies] = useState<Movie[]>(loadMovies);
+  // Status admin hanya berlaku selama sesi; tombol Keluar melepaskannya.
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [selectedMovie, setSelectedMovie] = useState<Movie>(seedMovies[0]);
+  const [booking, setBookingState] = useState<Booking>({ movie: seedMovies[0], date: fullDate(0), time: "14.10", seats: ["D8"], method: "DANA" });
   const [tickets, setTickets] = useState<Ticket[]>(() => {
     try {
       const stored = localStorage.getItem(TICKETS_KEY);
@@ -1057,6 +1299,20 @@ export default function App() {
     localStorage.setItem(REVIEWS_KEY, JSON.stringify(reviews));
   }, [reviews]);
 
+  useEffect(() => {
+    localStorage.setItem(MOVIES_KEY, JSON.stringify(movies));
+  }, [movies]);
+
+  useEffect(() => {
+    localStorage.setItem(CITY_KEY, cityId);
+  }, [cityId]);
+
+  // Keluar dari aplikasi melepas status admin, supaya login berikutnya sebagai
+  // pengguna biasa tidak lagi menampilkan menu Admin.
+  useEffect(() => {
+    if (screen === "login") setIsAdmin(false);
+  }, [screen]);
+
   const toggleWatchlist = (id: string) =>
     setWatchlist((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
 
@@ -1065,6 +1321,16 @@ export default function App() {
   const handleQuery = (value: string) => {
     setQuery(value);
     if (value.trim() && screen !== "home") setScreen("home");
+  };
+
+  const addMovie = (movie: Movie) => setMovies((current) => [movie, ...current]);
+  const removeMovie = (id: string) => setMovies((current) => current.filter((item) => item.id !== id));
+  const resetMovies = () => setMovies(seedMovies);
+
+  // Panel admin dibuka lewat nomor khusus pada form login.
+  const handleAdmin = () => {
+    setIsAdmin(true);
+    setScreen("admin");
   };
 
   const setBooking = (patch: Partial<Booking>) => setBookingState((current) => ({ ...current, ...patch }));
@@ -1103,9 +1369,9 @@ export default function App() {
     setScreen("success");
   };
 
-  if (screen === "login" || screen === "register" || screen === "reset") return <Auth mode={screen} go={setScreen} />;
+  if (screen === "login" || screen === "register" || screen === "reset") return <Auth mode={screen} go={setScreen} movies={movies} onAdmin={handleAdmin} />;
   return (
-    <Shell screen={screen} go={setScreen} dark={dark} setDark={setDark} query={query} onQuery={handleQuery}>
+    <Shell screen={screen} go={setScreen} dark={dark} setDark={setDark} query={query} onQuery={handleQuery} isAdmin={isAdmin}>
       {screen === "home" && (
         <Home
           watchlist={watchlist}
@@ -1115,6 +1381,7 @@ export default function App() {
           onQuery={setQuery}
           city={city}
           onCity={setCityId}
+          movies={movies}
         />
       )}
       {screen === "cinemas" && <Cinemas city={city} />}
@@ -1125,6 +1392,9 @@ export default function App() {
       {screen === "seats" && <Seats go={setScreen} booking={booking} setBooking={setBooking} city={city} />}
       {screen === "checkout" && <Checkout go={setScreen} booking={booking} setBooking={setBooking} onPaid={handlePaid} city={city} />}
       {screen === "success" && <Success go={setScreen} ticket={viewedTicket} />}
+      {screen === "admin" && (
+        <Admin movies={movies} onAdd={addMovie} onRemove={removeMovie} onReset={resetMovies} go={setScreen} />
+      )}
     </Shell>
   );
 }
