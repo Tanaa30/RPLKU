@@ -95,7 +95,56 @@ const showDates = [
   { day: "1 Jul", sub: "Rab" },
 ];
 
-const cinemaFor = (chain: string) => (chain === "Cinepolis" ? "CINEPOLIS TUNJUNGAN PLAZA" : "TRANSMART NGAGEL XXI");
+// Kota yang tersedia di prototipe. Tiap kota punya daftar bioskopnya
+// sendiri, jadi halaman Bioskop selalu konsisten dengan pilihan
+// "Ganti lokasi" di Home.
+type CityCinema = { name: string; chain: "XXI" | "CGV"; distance: number };
+type City = { id: string; name: string; cinemas: CityCinema[] };
+
+const CITIES: City[] = [
+  {
+    id: "surabaya",
+    name: "Surabaya",
+    cinemas: [
+      { name: "TRANSMART NGAGEL XXI", chain: "XXI", distance: 1.2 },
+      { name: "TUNJUNGAN PLAZA XXI", chain: "XXI", distance: 2.9 },
+      { name: "BG JUNCTION CGV", chain: "CGV", distance: 4.6 },
+      { name: "PAKUWON MALL XXI", chain: "XXI", distance: 6.3 },
+    ],
+  },
+  {
+    id: "jakarta",
+    name: "Jakarta",
+    cinemas: [
+      { name: "PLAZA INDONESIA XXI", chain: "XXI", distance: 1.4 },
+      { name: "GRAND INDONESIA XXI", chain: "XXI", distance: 2.6 },
+      { name: "KOTA KASABLANKA CGV", chain: "CGV", distance: 4.1 },
+      { name: "CIKINI XXI", chain: "XXI", distance: 5.8 },
+    ],
+  },
+  {
+    id: "malang",
+    name: "Malang",
+    cinemas: [
+      { name: "PLAZA MALANG XXI", chain: "XXI", distance: 1.1 },
+      { name: "DINAMO SPORT MALL XXI", chain: "XXI", distance: 2.4 },
+      { name: "LOWOKWARU CGV", chain: "CGV", distance: 3.7 },
+      { name: "ABA JAYA XXI", chain: "XXI", distance: 5.2 },
+    ],
+  },
+];
+
+// Logo jaringan bioskop yang menayangkan suatu film. Konsisten dengan
+// logika yang sudah dipakai di halaman Detail: film "Cinepolis" ditampilkan
+// pada jaringan CGV, sisanya XXI.
+const cinemaLogo = (chain: string) => (chain === "Cinepolis" ? "CGV" : "XXI");
+
+// Nama bioskop untuk tiket dan jadwal, diambil dari kota yang sedang
+// dipilih sehingga ikut berubah saat pengguna mengganti lokasi.
+const cinemaFor = (chain: string, cinemas: CityCinema[]) => {
+  const match = cinemas.find((cinema) => cinema.chain === cinemaLogo(chain)) ?? cinemas[0];
+  return match.name;
+};
 const fullDate = (index: number) => `${showDates[index].day} 2026`;
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
@@ -504,14 +553,19 @@ function Home({
   openDetail,
   query,
   onQuery,
+  city,
+  onCity,
 }: {
   watchlist: string[];
   toggleWatchlist: (id: string) => void;
   openDetail: (movie: Movie) => void;
   query: string;
   onQuery: (value: string) => void;
+  city: City;
+  onCity: (id: string) => void;
 }) {
   const [filter, setFilter] = useState("Semua Film");
+  const [pickingCity, setPickingCity] = useState(false);
   const filters = ["Semua Film", "XXI", "Cinepolis", "Watchlist"];
   const byFilter =
     filter === "Watchlist"
@@ -536,9 +590,26 @@ function Home({
   return (
     <main className="content">
       <section className="location-row">
-        <div><Icon name="pin" /><span>Lokasi kamu</span><strong>Surabaya</strong></div>
-        <button>Ganti lokasi</button>
+        <div><Icon name="pin" /><span>Lokasi kamu</span><strong>{city.name}</strong></div>
+        <button aria-expanded={pickingCity} onClick={() => setPickingCity((open) => !open)}>Ganti lokasi</button>
       </section>
+      {pickingCity && (
+        <div className="city-picker" role="group" aria-label="Pilih kota">
+          {CITIES.map((option) => (
+            <button
+              key={option.id}
+              className={option.id === city.id ? "active" : ""}
+              aria-pressed={option.id === city.id}
+              onClick={() => {
+                onCity(option.id);
+                setPickingCity(false);
+              }}
+            >
+              {option.name}
+            </button>
+          ))}
+        </div>
+      )}
       <PromoBanner openDetail={openDetail} />
       <section className="section-heading">
         <div>
@@ -715,12 +786,14 @@ function Detail({
   onBooking,
   reviews,
   onAddReview,
+  city,
 }: {
   go: (screen: Screen) => void;
   movie: Movie;
   onBooking: (patch: Partial<Booking>) => void;
   reviews: Review[];
   onAddReview: (review: Omit<Review, "id" | "date">) => void;
+  city: City;
 }) {
   const [date, setDate] = useState(0);
   const [time, setTime] = useState("14.10");
@@ -745,7 +818,7 @@ function Detail({
           ))}
         </div>
         <div className="cinema-schedule">
-          <div><span className="cinema-logo">{movie.chain === "Cinepolis" ? "CGV" : "XXI"}</span><div><h3>{cinemaFor(movie.chain)}</h3><p>2D · Jl. Raya Ngagel No. 137</p></div></div>
+          <div><span className="cinema-logo">{cinemaLogo(movie.chain)}</span><div><h3>{cinemaFor(movie.chain, city.cinemas)}</h3><p>2D · {city.name}</p></div></div>
           <div className="time-row">
             {["12.10", "14.10", "17.10"].map((value, index) => <button disabled={index === 2} className={time === value ? "active" : ""} onClick={() => setTime(value)} key={value}>{value}<small>{index === 2 ? "Penuh" : index === 1 ? "Sisa 10" : "Tersedia"}</small></button>)}
           </div>
@@ -765,7 +838,7 @@ function Detail({
   );
 }
 
-function Seats({ go, booking, setBooking }: { go: (screen: Screen) => void; booking: Booking; setBooking: (patch: Partial<Booking>) => void }) {
+function Seats({ go, booking, setBooking, city }: { go: (screen: Screen) => void; booking: Booking; setBooking: (patch: Partial<Booking>) => void; city: City }) {
   const [selected, setSelected] = useState<string[]>(booking.seats.length ? booking.seats : ["D8"]);
   const unavailable = ["A2", "A3", "B6", "C4", "C5", "D3", "E7", "F2"];
   const seats = useMemo(() => Array.from({ length: 48 }, (_, i) => `${String.fromCharCode(65 + Math.floor(i / 8))}${(i % 8) + 1}`), []);
@@ -773,7 +846,7 @@ function Seats({ go, booking, setBooking }: { go: (screen: Screen) => void; book
   const total = selected.length * TICKET_PRICE;
   return (
     <main className="content seats-page">
-      <div className="page-title"><button className="back-button" onClick={() => go("detail")}><Icon name="back" /></button><div><span className="eyebrow">{cinemaFor(booking.movie.chain)}</span><h1>Pilih kursi</h1><p>{booking.movie.title} · {booking.date} · {booking.time} · Studio 2D</p></div></div>
+      <div className="page-title"><button className="back-button" onClick={() => go("detail")}><Icon name="back" /></button><div><span className="eyebrow">{cinemaFor(booking.movie.chain, city.cinemas)}</span><h1>Pilih kursi</h1><p>{booking.movie.title} · {booking.date} · {booking.time} · Studio 2D</p></div></div>
       <section className="seat-panel">
         <div className="screen"><span>Layar bioskop</span></div>
         <div className="seat-grid">
@@ -806,11 +879,13 @@ function Checkout({
   booking,
   setBooking,
   onPaid,
+  city,
 }: {
   go: (screen: Screen) => void;
   booking: Booking;
   setBooking: (patch: Partial<Booking>) => void;
   onPaid: () => void;
+  city: City;
 }) {
   const [method, setMethod] = useState(booking.method);
   const seatCount = booking.seats.length;
@@ -824,7 +899,7 @@ function Checkout({
           <div className="countdown">Selesaikan pembayaran dalam <strong>09:42</strong></div>
           <div className="order-movie">
             <img src={booking.movie.image} alt={`Poster ${booking.movie.title}`} />
-            <div><h2>{booking.movie.title}</h2><p>{cinemaFor(booking.movie.chain)}</p><p>{booking.date}, {booking.time} · Studio 2D · Kursi {booking.seats.join(", ")}</p></div>
+            <div><h2>{booking.movie.title}</h2><p>{cinemaFor(booking.movie.chain, city.cinemas)}</p><p>{booking.date}, {booking.time} · Studio 2D · Kursi {booking.seats.join(", ")}</p></div>
           </div>
           <h3 className="subheading">Metode pembayaran</h3>
           <div className="payment-list">
@@ -887,12 +962,19 @@ function Tickets({
   );
 }
 
-function Cinemas() {
-  const cinemas = ["TRANSMART NGAGEL XXI", "TUNJUNGAN PLAZA XXI", "BG JUNCTION CGV", "PAKUWON MALL XXI"];
+function Cinemas({ city }: { city: City }) {
   return (
     <main className="content">
-      <div className="section-heading"><div><span className="eyebrow">DI SEKITARMU</span><h1>Bioskop di Surabaya</h1></div></div>
-      <div className="cinema-list">{cinemas.map((cinema, index) => <button key={cinema}><span className="cinema-logo">{index === 2 ? "CGV" : "XXI"}</span><div><h3>{cinema}</h3><p>{(1.2 + index * 1.7).toFixed(1)} km · Lihat jadwal film</p></div><span>›</span></button>)}</div>
+      <div className="section-heading"><div><span className="eyebrow">DI SEKITARMU</span><h1>Bioskop di {city.name}</h1></div></div>
+      <div className="cinema-list">
+        {city.cinemas.map((cinema) => (
+          <button key={cinema.name}>
+            <span className="cinema-logo">{cinema.chain}</span>
+            <div><h3>{cinema.name}</h3><p>{cinema.distance.toFixed(1)} km · Lihat jadwal film</p></div>
+            <span>›</span>
+          </button>
+        ))}
+      </div>
     </main>
   );
 }
@@ -931,6 +1013,10 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [dark, setDark] = useState(false);
   const [query, setQuery] = useState("");
+  // Disimpan sebagai id, bukan objeknya, supaya referensinya stabil dan
+  // tidak mudah basi kalau daftar kota berubah.
+  const [cityId, setCityId] = useState(CITIES[0].id);
+  const city = CITIES.find((item) => item.id === cityId) ?? CITIES[0];
   const [selectedMovie, setSelectedMovie] = useState<Movie>(movies[0]);
   const [booking, setBookingState] = useState<Booking>({ movie: movies[0], date: fullDate(0), time: "14.10", seats: ["D8"], method: "DANA" });
   const [tickets, setTickets] = useState<Ticket[]>(() => {
@@ -1000,7 +1086,7 @@ export default function App() {
       id: `CINETIX${Math.floor(10000000 + Math.random() * 90000000)}`,
       title: booking.movie.title,
       image: booking.movie.image,
-      cinema: cinemaFor(booking.movie.chain),
+      cinema: cinemaFor(booking.movie.chain, city.cinemas),
       date: booking.date,
       time: booking.time,
       seats: booking.seats,
@@ -1027,15 +1113,17 @@ export default function App() {
           openDetail={openDetail}
           query={query}
           onQuery={setQuery}
+          city={city}
+          onCity={setCityId}
         />
       )}
-      {screen === "cinemas" && <Cinemas />}
+      {screen === "cinemas" && <Cinemas city={city} />}
       {screen === "tickets" && <Tickets go={setScreen} tickets={tickets} openTicket={openTicket} />}
       {screen === "detail" && (
-        <Detail go={setScreen} movie={selectedMovie} onBooking={setBooking} reviews={reviews} onAddReview={addReview} />
+        <Detail go={setScreen} movie={selectedMovie} onBooking={setBooking} reviews={reviews} onAddReview={addReview} city={city} />
       )}
-      {screen === "seats" && <Seats go={setScreen} booking={booking} setBooking={setBooking} />}
-      {screen === "checkout" && <Checkout go={setScreen} booking={booking} setBooking={setBooking} onPaid={handlePaid} />}
+      {screen === "seats" && <Seats go={setScreen} booking={booking} setBooking={setBooking} city={city} />}
+      {screen === "checkout" && <Checkout go={setScreen} booking={booking} setBooking={setBooking} onPaid={handlePaid} city={city} />}
       {screen === "success" && <Success go={setScreen} ticket={viewedTicket} />}
     </Shell>
   );
