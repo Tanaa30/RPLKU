@@ -65,12 +65,21 @@ h1, h2, h3, p { margin-top: 0; }
 .hero-viewport:active { cursor: grabbing; }
 .hero-track { display: flex; width: 100%; height: 100%; transition: transform .45s cubic-bezier(.22,.61,.36,1); will-change: transform; }
 .hero-track.dragging { transition: none; }
-.hero-slide { position: relative; flex: 0 0 100%; min-width: 100%; height: 100%; }
+/* overflow:hidden dipasang di tiap slide (bukan di viewport) supaya poster
+   terpotong di batas slide-nya sendiri dan tidak pernah bocor ke slide
+   tetangga saat track digeser. */
+.hero-slide { position: relative; flex: 0 0 100%; min-width: 100%; height: 100%; overflow: hidden; }
 .hero-slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.8), transparent 70%); pointer-events: none; }
 .hero-copy { position: relative; z-index: 2; width: 58%; padding: 46px; }
 .hero h1 { margin: 18px 0 10px; font: 400 clamp(31px, 4vw, 50px)/1.05 "Inter", serif; }
 .hero p { max-width: 470px; color: #d2d4d5; line-height: 1.55; }
-.hero-slide img { position: absolute; z-index: 1; right: 5%; bottom: -64%; width: 34%; min-width: 270px; transform: rotate(7deg); border-radius: 14px; box-shadow: -20px 20px 50px #000; -webkit-user-drag: none; user-select: none; }
+/* Poster banner: dipusatkan lewat top:50% + translateY(-50%), bukan lewat
+   bottom negatif. Alasannya tinggi poster ikut lebar viewport (width:34%),
+   jadi nilai bottom dalam % tidak bisa menyeimbangkan vertikal pada semua
+   lebar layar, persis itu yang dulu bikin poster condong ~99px ke bawah.
+   Urutan transform penting: translateY dulu supaya translate-nya tetap pada
+   sumbu layar, baru rotate(7deg) untuk kemiringannya. */
+.hero-slide img { position: absolute; z-index: 1; right: 5%; top: 50%; width: 34%; min-width: 270px; transform: translateY(-50%) rotate(7deg); border-radius: 14px; box-shadow: -20px 20px 50px #000; -webkit-user-drag: none; user-select: none; }
 .hero-arrow { position: absolute; z-index: 3; top: 50%; display: grid; place-items: center; width: 38px; height: 38px; padding: 0 0 4px; border: 1px solid rgba(255,255,255,.28); border-radius: 50%; color: #fff; background: rgba(0,0,0,.34); backdrop-filter: blur(6px); font-size: 26px; line-height: 1; cursor: pointer; transform: translateY(-50%); transition: background .18s, border-color .18s; }
 .hero-arrow:hover { background: rgba(0,0,0,.62); border-color: rgba(255,255,255,.5); }
 .hero-arrow.prev { left: 8px; }
@@ -338,7 +347,11 @@ h1, h2, h3, p { margin-top: 0; }
   .hero-copy { width: 75%; padding: 28px 24px; }
   .hero h1 { font-size: 33px; }
   .hero p { font-size: 12px; }
-  .hero-slide img { right: -16%; bottom: -30%; width: 55%; min-width: 220px; opacity: .72; }
+  /* bottom sengaja tidak dideklarasikan lagi: aturan dasar sudah memakai
+     top:50% + translateY(-50%), sehingga poster ikut terpusat di mobile.
+     right tetap -16% (poster jalan keluar tepi kanan), tapi sekarang
+     overflow:hidden di .hero-slide memotongnya di batas slide sendiri. */
+  .hero-slide img { right: -16%; width: 55%; min-width: 220px; opacity: .72; }
   .hero-arrow { display: none; }
   .hero-dots { left: 24px; bottom: 16px; }
   .section-heading { margin-top: 36px; }
