@@ -293,12 +293,16 @@ function Shell({
   go,
   dark,
   setDark,
+  query,
+  onQuery,
 }: {
   children: React.ReactNode;
   screen: Screen;
   go: (screen: Screen) => void;
   dark: boolean;
   setDark: (dark: boolean) => void;
+  query: string;
+  onQuery: (value: string) => void;
 }) {
   const nav = [
     { id: "home" as Screen, label: "Home" },
@@ -322,7 +326,22 @@ function Shell({
         <header className="topbar">
           <div className="search-box">
             <Icon name="search" />
-            <input aria-label="Cari" placeholder="Cari judul film, bioskop, kota..." />
+            <input
+              aria-label="Cari"
+              placeholder="Cari judul film, bioskop, kota..."
+              value={query}
+              onChange={(event) => onQuery(event.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label="Bersihkan pencarian"
+                onClick={() => onQuery("")}
+              >
+                ×
+              </button>
+            )}
           </div>
           <button className="round-button" aria-label="Notifikasi"><Icon name="bell" /></button>
           <button className="theme-button" onClick={() => setDark(!dark)} aria-label="Ganti tema">
@@ -483,19 +502,36 @@ function Home({
   watchlist,
   toggleWatchlist,
   openDetail,
+  query,
+  onQuery,
 }: {
   watchlist: string[];
   toggleWatchlist: (id: string) => void;
   openDetail: (movie: Movie) => void;
+  query: string;
+  onQuery: (value: string) => void;
 }) {
   const [filter, setFilter] = useState("Semua Film");
   const filters = ["Semua Film", "XXI", "Cinepolis", "Watchlist"];
-  const visibleMovies =
+  const byFilter =
     filter === "Watchlist"
       ? movies.filter((movie) => watchlist.includes(movie.id))
       : filter === "Semua Film"
         ? movies
         : movies.filter((movie) => movie.chain === filter);
+
+  // Kata kunci dari kolom pencarian di topbar. Kombinasi AND dengan filter
+  // chip di bawah: pengguna bisa mencari "animasi" sambil filter "XXI".
+  // Dinormalisasi dulu supaya huruf besar/kecil dan spasi di ujung tidak
+  // mengubah hasil.
+  const term = query.trim().toLowerCase();
+  const visibleMovies = term
+    ? byFilter.filter((movie) =>
+        [movie.title, movie.genre, movie.chain, movie.tag].some((field) =>
+          field.toLowerCase().includes(term),
+        ),
+      )
+    : byFilter;
 
   return (
     <main className="content">
@@ -506,10 +542,10 @@ function Home({
       <PromoBanner openDetail={openDetail} />
       <section className="section-heading">
         <div>
-          <span className="eyebrow">{filter === "Watchlist" ? "WATCHLIST SAYA" : "PILIHAN MINGGU INI"}</span>
-          <h2>{filter === "Watchlist" ? "Film yang kamu simpan" : "Sedang tayang"}</h2>
+          <span className="eyebrow">{term ? "HASIL PENCARIAN" : filter === "Watchlist" ? "WATCHLIST SAYA" : "PILIHAN MINGGU INI"}</span>
+          <h2>{term ? `${visibleMovies.length} film ditemukan` : filter === "Watchlist" ? "Film yang kamu simpan" : "Sedang tayang"}</h2>
         </div>
-        <button>Lihat semua</button>
+        <button onClick={() => { onQuery(""); setFilter("Semua Film"); }}>Lihat semua</button>
       </section>
       <div className="filter-row">
         {filters.map((item) => (
@@ -523,7 +559,14 @@ function Home({
           </button>
         ))}
       </div>
-      {visibleMovies.length === 0 && filter === "Watchlist" ? (
+      {visibleMovies.length === 0 && term ? (
+        <div className="empty-state">
+          <span className="empty-heart"><Icon name="search" /></span>
+          <h3>Tidak ada film yang cocok</h3>
+          <p>Tidak ada hasil untuk "{query.trim()}". Coba kata kunci lain, atau bersihkan pencarian untuk melihat semua film.</p>
+          <button className="secondary-button" onClick={() => onQuery("")}>Bersihkan pencarian</button>
+        </div>
+      ) : visibleMovies.length === 0 && filter === "Watchlist" ? (
         <div className="empty-state">
           <span className="empty-heart"><HeartIcon filled={false} /></span>
           <h3>Watchlist masih kosong</h3>
@@ -887,6 +930,7 @@ function Success({ go, ticket }: { go: (screen: Screen) => void; ticket: Ticket 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [dark, setDark] = useState(false);
+  const [query, setQuery] = useState("");
   const [selectedMovie, setSelectedMovie] = useState<Movie>(movies[0]);
   const [booking, setBookingState] = useState<Booking>({ movie: movies[0], date: fullDate(0), time: "14.10", seats: ["D8"], method: "DANA" });
   const [tickets, setTickets] = useState<Ticket[]>(() => {
@@ -930,6 +974,13 @@ export default function App() {
   const toggleWatchlist = (id: string) =>
     setWatchlist((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
 
+  // Mengetik di kolom pencarian dari layar mana pun langsung membawa pengguna
+  // ke Home, karena hasilnya ditampilkan pada grid film di sana.
+  const handleQuery = (value: string) => {
+    setQuery(value);
+    if (value.trim() && screen !== "home") setScreen("home");
+  };
+
   const setBooking = (patch: Partial<Booking>) => setBookingState((current) => ({ ...current, ...patch }));
 
   const addReview = (review: Omit<Review, "id" | "date">) =>
@@ -968,8 +1019,16 @@ export default function App() {
 
   if (screen === "login" || screen === "register" || screen === "reset") return <Auth mode={screen} go={setScreen} />;
   return (
-    <Shell screen={screen} go={setScreen} dark={dark} setDark={setDark}>
-      {screen === "home" && <Home watchlist={watchlist} toggleWatchlist={toggleWatchlist} openDetail={openDetail} />}
+    <Shell screen={screen} go={setScreen} dark={dark} setDark={setDark} query={query} onQuery={handleQuery}>
+      {screen === "home" && (
+        <Home
+          watchlist={watchlist}
+          toggleWatchlist={toggleWatchlist}
+          openDetail={openDetail}
+          query={query}
+          onQuery={setQuery}
+        />
+      )}
       {screen === "cinemas" && <Cinemas />}
       {screen === "tickets" && <Tickets go={setScreen} tickets={tickets} openTicket={openTicket} />}
       {screen === "detail" && (

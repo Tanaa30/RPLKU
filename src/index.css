@@ -47,6 +47,8 @@ h1, h2, h3, p { margin-top: 0; }
 .topbar { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 12px; height: 86px; padding: 20px clamp(24px, 4vw, 56px); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(18px); }
 .search-box { display: flex; align-items: center; gap: 10px; width: min(520px, 55vw); height: 44px; padding: 0 14px; border-radius: 10px; background: var(--soft); }
 .search-box input { width: 100%; border: 0; outline: 0; color: var(--ink); background: transparent; }
+.search-clear { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; color: var(--muted); background: var(--surface); cursor: pointer; font-size: 16px; line-height: 1; }
+.search-clear:hover { color: var(--ink); }
 .round-button, .avatar, .theme-button { height: 42px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .round-button { display: grid; place-items: center; width: 42px; margin-left: auto; border-radius: 50%; }
 .avatar { width: 42px; border-radius: 50%; color: #fff; background: #36383c; font-family: "Inter"; }
