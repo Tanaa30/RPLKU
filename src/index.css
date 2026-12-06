@@ -49,10 +49,11 @@ h1, h2, h3, p { margin-top: 0; }
 .search-box input { width: 100%; border: 0; outline: 0; color: var(--ink); background: transparent; }
 .search-clear { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; color: var(--muted); background: var(--surface); cursor: pointer; font-size: 16px; line-height: 1; }
 .search-clear:hover { color: var(--ink); }
-.round-button, .avatar, .theme-button { height: 42px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.round-button, .avatar, .theme-button, .lang-button { height: 42px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .round-button { display: grid; place-items: center; width: 42px; margin-left: auto; border-radius: 50%; }
 .avatar { width: 42px; border-radius: 50%; color: #fff; background: #36383c; font-family: "Inter"; }
 .theme-button { min-width: 58px; padding: 0 11px; border-radius: 20px; font-size: 12px; }
+.lang-button { min-width: 58px; padding: 0 11px; border-radius: 20px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
 .bottom-nav { display: none; }
 .content { width: min(1180px, 100%); margin: 0 auto; padding: 34px clamp(24px, 4vw, 56px) 70px; }
 
@@ -343,6 +344,8 @@ h1, h2, h3, p { margin-top: 0; }
   .round-button { margin-left: 0; }
   .theme-button { min-width: 48px; width: 48px; overflow: hidden; font-size: 0; }
   .theme-button::after { content: "\25D0"; font-size: 20px; }
+  /* Label bahasa hanya dua huruf, jadi tetap dibaca apa adanya di mobile. */
+  .lang-button { min-width: 48px; width: 48px; padding: 0; }
   /* Tombol akun tidak disembunyikan di mobile: side-nav (yang memuat tombol
      "Keluar") ikut disembunyikan di breakpoint ini, sehingga avatar menjadi
      satu-satunya jalan menuju layar login, dan lewat sanalah panel admin

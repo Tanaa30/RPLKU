@@ -1,4 +1,5 @@
 import { FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { durationText, genreText, GENRE_OPTIONS, paymentLabel, relativeDateText, useLang, useT, type StringKey } from "./i18n";
 
 const A = "/assets";
 
@@ -56,38 +57,49 @@ const TICKET_PRICE = 20000;
 // render. Dulu objek filmnya dipegang langsung di sini, sehingga film yang
 // dihapus lewat panel admin tetap tampil di banner; kini cukup id, dan
 // promo yang filmnya sudah tidak ada otomatis gugur dari daftar.
-const promoDefs: { movieId: string; pill: string; headline: string[]; blurb: string; cta: string }[] = [
+// Banner menyimpan kunci kamus, bukan teks jadi, supaya tiga slide ini ikut
+// berganti bahasa. Teksnya baru dirender lewat t() di dalam PromoBanner.
+const promoDefs: { movieId: string; pill: StringKey; headline: [StringKey, StringKey]; blurb: StringKey; cta: StringKey }[] = [
   {
     movieId: "tunggu-aku-sukses-nanti",
-    pill: "PRE-SALE SUDAH DIBUKA",
-    headline: ["Cerita yang dekat,", "di layar yang besar."],
-    blurb: "Tunggu Aku Sukses Nanti segera tayang. Amankan kursimu sekarang.",
-    cta: "Lihat jadwal",
+    pill: "promo1.pill",
+    headline: ["promo1.h1", "promo1.h2"],
+    blurb: "promo1.blurb",
+    cta: "promo.ctaSchedule",
   },
   {
     movieId: "spiderman-brand-new-day",
-    pill: "PRE-SALE MULAI HARI INI",
-    headline: ["Semua berubah,", "di hari yang baru."],
-    blurb: "Peter Parker memulai lembaran baru dengan musuh yang tak lagi ia kenali.",
-    cta: "Pesan tiket",
+    pill: "promo2.pill",
+    headline: ["promo2.h1", "promo2.h2"],
+    blurb: "promo2.blurb",
+    cta: "promo.ctaBook",
   },
   {
     movieId: "frozen-3",
-    pill: "TAYANG PERDANA",
-    headline: ["Dingin kembali,", "misteri makin dalam."],
-    blurb: "Ancaman baru dari utara memaksa Anna dan Elsa menghadapi kekuatan tua Arendelle.",
-    cta: "Pesan tiket",
+    pill: "promo3.pill",
+    headline: ["promo3.h1", "promo3.h2"],
+    blurb: "promo3.blurb",
+    cta: "promo.ctaBook",
   },
 ];
 const SERVICE_FEE = 2000;
 const TICKETS_KEY = "tix-tickets";
 const REVIEWS_KEY = "tix-reviews";
 
-const showDates = [
-  { day: "28 Jun", sub: "Hari ini" },
-  { day: "29 Jun", sub: "Sen" },
-  { day: "30 Jun", sub: "Sel" },
-  { day: "1 Jul", sub: "Rab" },
+const showDates: { day: string; sub: StringKey }[] = [
+  { day: "28 Jun", sub: "date.today" },
+  { day: "29 Jun", sub: "date.mon" },
+  { day: "30 Jun", sub: "date.tue" },
+  { day: "1 Jul", sub: "date.wed" },
+];
+
+// id dipakai sebagai nilai tersimpan supaya pilihan pembayaran tidak ikut
+// berganti bahasa; label dan catatannya baru diterjemahkan saat dirender.
+const paymentMethods: { id: string; label: StringKey; note: StringKey }[] = [
+  { id: "DANA", label: "pay.dana", note: "pay.enough" },
+  { id: "GoPay", label: "pay.gopay", note: "pay.secure" },
+  { id: "OVO", label: "pay.ovo", note: "pay.secure" },
+  { id: "card", label: "pay.card", note: "pay.secure" },
 ];
 
 // Kota yang tersedia di prototipe. Tiap kota punya daftar bioskopnya
@@ -271,6 +283,7 @@ function Auth({
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const [phone, setPhone] = useState(mode === "login" ? "8123456789" : "");
+  const t = useT();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -286,10 +299,10 @@ function Auth({
     go("home");
   };
 
-  const titles = {
-    login: "Masuk ke CINETIX",
-    register: "Daftar CINETIX",
-    reset: "Reset Password",
+  const titles: Record<typeof mode, StringKey> = {
+    login: "auth.title.login",
+    register: "auth.title.register",
+    reset: "auth.title.reset",
   };
 
   const authPosters = movies.map(({ title, image }) => ({ title, image }));
@@ -307,24 +320,24 @@ function Auth({
           </div>
         </div>
         <div className="brand-mark">Cinetix</div>
-        <p>Film terbaik, kursi favoritmu, dalam satu tempat.</p>
+        <p>{t("auth.tagline")}</p>
       </section>
       <section className="auth-panel">
-        <button className="back-button" onClick={() => mode === "login" ? go("home") : go("login")} aria-label="Kembali">
+        <button className="back-button" onClick={() => mode === "login" ? go("home") : go("login")} aria-label={t("label.back")}>
           <Icon name="back" />
         </button>
         <div className="auth-copy">
           <span className="eyebrow">CINETIX</span>
-          <h1>{titles[mode]}</h1>
+          <h1>{t(titles[mode])}</h1>
           <p>
-            {mode === "login" && "Masuk untuk melanjutkan pemesanan tiketmu."}
-            {mode === "register" && "Buat akun dan nikmati pengalaman menonton yang lebih mudah."}
-            {mode === "reset" && "Kami akan mengirim tautan pemulihan ke nomor handphonemu."}
+            {mode === "login" && t("auth.desc.login")}
+            {mode === "register" && t("auth.desc.register")}
+            {mode === "reset" && t("auth.desc.reset")}
           </p>
         </div>
         <form onSubmit={submit} className="auth-form">
           <label>
-            Nomor handphone
+            {t("auth.phone")}
             <div className="phone-input">
               <span>+62</span>
               <input
@@ -338,19 +351,19 @@ function Auth({
           </label>
           {mode !== "reset" && (
             <label>
-              Password
+              {t("auth.password")}
               <div className="password-input">
                 <input
                   required
                   type={showPassword ? "text" : "password"}
                   defaultValue={mode === "login" ? "bismillah" : ""}
-                  placeholder="Minimal 8 karakter"
+                  placeholder={t("auth.passwordPlaceholder")}
                 />
                 <button
                   type="button"
                   className={`eye-button${showPassword ? " on" : ""}`}
                   onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                  aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                   aria-pressed={showPassword}
                 >
                   <EyeIcon open={showPassword} />
@@ -361,18 +374,18 @@ function Auth({
           {mode === "register" && (
             <label className="agreement">
               <input required type="checkbox" />
-              <span>Saya menyetujui syarat dan kebijakan privasi CINETIX.</span>
+              <span>{t("auth.agree")}</span>
             </label>
           )}
-          {mode === "login" && <button className="text-link start" type="button" onClick={() => go("reset")}>Lupa password?</button>}
+          {mode === "login" && <button className="text-link start" type="button" onClick={() => go("reset")}>{t("auth.forgot")}</button>}
           <button className="primary wide" type="submit">
-            {mode === "login" ? "Masuk" : mode === "register" ? "Daftar" : "Reset Password"}
+            {mode === "login" ? t("auth.submit.login") : mode === "register" ? t("auth.submit.register") : t("auth.submit.reset")}
           </button>
         </form>
         {mode === "login" && (
-          <p className="auth-switch">Belum punya akun? <button onClick={() => go("register")}>Daftar sekarang</button></p>
+          <p className="auth-switch">{t("auth.switchText")} <button onClick={() => go("register")}>{t("auth.switchAction")}</button></p>
         )}
-        <p className="help">Butuh bantuan? Hubungi layanan pelanggan kami.</p>
+        <p className="help">{t("auth.help")}</p>
       </section>
     </main>
   );
@@ -397,14 +410,18 @@ function Shell({
   onQuery: (value: string) => void;
   isAdmin: boolean;
 }) {
+  const t = useT();
+  const { lang, setLang } = useLang();
   // Menu Admin hanya muncul setelah login memakai nomor khusus, supaya
   // pengguna biasa tidak melihat pintu masuk panel kelola film.
-  const nav = [
-    { id: "home" as Screen, label: "Home" },
-    { id: "cinemas" as Screen, label: "Bioskop" },
-    { id: "tickets" as Screen, label: "Tiket" },
-    ...(isAdmin ? [{ id: "admin" as Screen, label: "Admin" }] : []),
+  const nav: { id: Screen; label: StringKey }[] = [
+    { id: "home", label: "nav.home" },
+    { id: "cinemas", label: "nav.cinemas" },
+    { id: "tickets", label: "nav.tickets" },
   ];
+  // Ditambahkan lewat push, bukan spread, supaya tipenya tetap { id; label }
+  // dan tidak melebar jadi string biasa.
+  if (isAdmin) nav.push({ id: "admin", label: "nav.admin" });
   return (
     <div className={`app-shell ${dark ? "dark" : ""}`}>
       <aside className="side-nav">
@@ -412,19 +429,19 @@ function Shell({
         <nav>
           {nav.map((item) => (
             <button className={screen === item.id ? "active" : ""} key={item.id} onClick={() => go(item.id)}>
-              <span className="nav-dot" />{item.label}
+              <span className="nav-dot" />{t(item.label)}
             </button>
           ))}
         </nav>
-        <button className="account-button" onClick={() => go("login")}>Keluar</button>
+        <button className="account-button" onClick={() => go("login")}>{t("nav.logout")}</button>
       </aside>
       <div className="app-body">
         <header className="topbar">
           <div className="search-box">
             <Icon name="search" />
             <input
-              aria-label="Cari"
-              placeholder="Cari judul film, bioskop, kota..."
+              aria-label={t("nav.search")}
+              placeholder={t("nav.searchPlaceholder")}
               value={query}
               onChange={(event) => onQuery(event.target.value)}
             />
@@ -432,25 +449,32 @@ function Shell({
               <button
                 type="button"
                 className="search-clear"
-                aria-label="Bersihkan pencarian"
+                aria-label={t("nav.searchClear")}
                 onClick={() => onQuery("")}
               >
                 ×
               </button>
             )}
           </div>
-          <button className="round-button" aria-label="Notifikasi"><Icon name="bell" /></button>
-          <button className="theme-button" onClick={() => setDark(!dark)} aria-label="Ganti tema">
-            {dark ? "Light" : "Dark"}
+          <button className="round-button" aria-label={t("nav.notif")}><Icon name="bell" /></button>
+          <button className="theme-button" onClick={() => setDark(!dark)} aria-label={t("nav.theme")}>
+            {dark ? t("nav.themeToLight") : t("nav.themeToDark")}
           </button>
-          <button className="avatar" onClick={() => go("login")} aria-label="Akun">A</button>
+          <button
+            className="lang-button"
+            onClick={() => setLang(lang === "id" ? "en" : "id")}
+            aria-label={t("nav.lang")}
+          >
+            {lang === "id" ? "EN" : "ID"}
+          </button>
+          <button className="avatar" onClick={() => go("login")} aria-label={t("nav.account")}>A</button>
         </header>
         {children}
       </div>
       <nav className="bottom-nav" style={{ gridTemplateColumns: `repeat(${nav.length}, 1fr)` }}>
         {nav.map((item) => (
           <button className={screen === item.id ? "active" : ""} key={item.id} onClick={() => go(item.id)}>
-            <span>{item.id === "home" ? "⌂" : item.id === "cinemas" ? "▦" : "▱"}</span>{item.label}
+            <span>{item.id === "home" ? "⌂" : item.id === "cinemas" ? "▦" : "▱"}</span>{t(item.label)}
           </button>
         ))}
       </nav>
@@ -462,6 +486,7 @@ function Shell({
 // tombol panah dan titik navigasi. Gerakannya memakai Pointer Events sehingga
 // mouse dan sentuhan layar memakai jalur kode yang sama.
 function PromoBanner({ openDetail, movies }: { openDetail: (movie: Movie) => void; movies: Movie[] }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [dragOffset, setDragOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -548,14 +573,14 @@ function PromoBanner({ openDetail, movies }: { openDetail: (movie: Movie) => voi
   if (count === 0) return null;
 
   return (
-    <section className="hero" aria-roledescription="carousel" aria-label="Banner promosi">
+    <section className="hero" aria-roledescription="carousel" aria-label={t("promo.aria")}>
       <div
         className="hero-viewport"
         ref={trackRef}
         tabIndex={0}
         role="group"
         aria-roledescription="slide"
-        aria-label={`Slide ${activeIndex + 1} dari ${count}: ${promos[activeIndex].movie.title}`}
+        aria-label={t("promo.slideAria", { n: activeIndex + 1, total: count, title: promos[activeIndex].movie.title })}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -569,35 +594,35 @@ function PromoBanner({ openDetail, movies }: { openDetail: (movie: Movie) => voi
           {promos.map((promo, i) => (
             <article className="hero-slide" key={promo.movie.id} aria-hidden={i !== activeIndex}>
               <div className="hero-copy">
-                <span className="pill yellow">{promo.pill}</span>
+                <span className="pill yellow">{t(promo.pill)}</span>
                 <h1>
-                  {promo.headline[0]}
+                  {t(promo.headline[0])}
                   <br />
-                  {promo.headline[1]}
+                  {t(promo.headline[1])}
                 </h1>
-                <p>{promo.blurb}</p>
+                <p>{t(promo.blurb)}</p>
                 <button
                   className="hero-cta"
                   onClick={() => openDetail(promo.movie)}
                   tabIndex={i === activeIndex ? 0 : -1}
                 >
-                  {promo.cta}
+                  {t(promo.cta)}
                 </button>
               </div>
-              <img src={promo.movie.image} alt={`Poster ${promo.movie.title}`} draggable={false} />
+              <img src={promo.movie.image} alt={t("poster.alt", { title: promo.movie.title })} draggable={false} />
             </article>
           ))}
         </div>
       </div>
 
-      <button className="hero-arrow prev" onClick={() => goTo(index - 1)} aria-label="Banner sebelumnya">
+      <button className="hero-arrow prev" onClick={() => goTo(index - 1)} aria-label={t("promo.prev")}>
         ‹
       </button>
-      <button className="hero-arrow next" onClick={() => goTo(index + 1)} aria-label="Banner berikutnya">
+      <button className="hero-arrow next" onClick={() => goTo(index + 1)} aria-label={t("promo.next")}>
         ›
       </button>
 
-      <div className="hero-dots" role="tablist" aria-label="Pilih banner">
+      <div className="hero-dots" role="tablist" aria-label={t("promo.dots")}>
         {promos.map((promo, i) => (
           <button
             key={promo.movie.id}
@@ -632,24 +657,31 @@ function Home({
   onCity: (id: string) => void;
   movies: Movie[];
 }) {
-  const [filter, setFilter] = useState("Semua Film");
+  const t = useT();
+  const [filter, setFilter] = useState("all");
   const [pickingCity, setPickingCity] = useState(false);
-  const filters = ["Semua Film", "XXI", "Cinepolis", "Watchlist"];
+  const filters: { id: string; label: StringKey }[] = [
+    { id: "all", label: "filter.all" },
+    { id: "XXI", label: "filter.xxi" },
+    { id: "Cinepolis", label: "filter.cinepolis" },
+    { id: "watchlist", label: "filter.watchlist" },
+  ];
   const byFilter =
-    filter === "Watchlist"
+    filter === "watchlist"
       ? movies.filter((movie) => watchlist.includes(movie.id))
-      : filter === "Semua Film"
+      : filter === "all"
         ? movies
         : movies.filter((movie) => movie.chain === filter);
 
   // Kata kunci dari kolom pencarian di topbar. Kombinasi AND dengan filter
   // chip di bawah: pengguna bisa mencari "animasi" sambil filter "XXI".
   // Dinormalisasi dulu supaya huruf besar/kecil dan spasi di ujung tidak
-  // mengubah hasil.
+  // mengubah hasil. Genre dicocokkan dalam dua bahasa supaya "action" maupun
+  // "aksi" sama-sama menemukan film yang sama.
   const term = query.trim().toLowerCase();
   const visibleMovies = term
     ? byFilter.filter((movie) =>
-        [movie.title, movie.genre, movie.chain, movie.tag].some((field) =>
+        [movie.title, movie.genre, genreText(t, movie.genre), movie.chain, movie.tag].some((field) =>
           field.toLowerCase().includes(term),
         ),
       )
@@ -658,11 +690,11 @@ function Home({
   return (
     <main className="content">
       <section className="location-row">
-        <div><Icon name="pin" /><span>Lokasi kamu</span><strong>{city.name}</strong></div>
-        <button aria-expanded={pickingCity} onClick={() => setPickingCity((open) => !open)}>Ganti lokasi</button>
+        <div><Icon name="pin" /><span>{t("home.location")}</span><strong>{city.name}</strong></div>
+        <button aria-expanded={pickingCity} onClick={() => setPickingCity((open) => !open)}>{t("home.changeLocation")}</button>
       </section>
       {pickingCity && (
-        <div className="city-picker" role="group" aria-label="Pilih kota">
+        <div className="city-picker" role="group" aria-label={t("home.cityPicker")}>
           {CITIES.map((option) => (
             <button
               key={option.id}
@@ -681,36 +713,44 @@ function Home({
       <PromoBanner openDetail={openDetail} movies={movies} />
       <section className="section-heading">
         <div>
-          <span className="eyebrow">{term ? "HASIL PENCARIAN" : filter === "Watchlist" ? "WATCHLIST SAYA" : "PILIHAN MINGGU INI"}</span>
-          <h2>{term ? `${visibleMovies.length} film ditemukan` : filter === "Watchlist" ? "Film yang kamu simpan" : "Sedang tayang"}</h2>
+          <span className="eyebrow">
+            {term ? t("home.eyebrowSearch") : filter === "watchlist" ? t("home.eyebrowWatchlist") : t("home.eyebrowDefault")}
+          </span>
+          <h2>
+            {term
+              ? t(visibleMovies.length === 1 ? "home.headingSearchOne" : "home.headingSearch", { n: visibleMovies.length })
+              : filter === "watchlist"
+                ? t("home.headingWatchlist")
+                : t("home.headingDefault")}
+          </h2>
         </div>
-        <button onClick={() => { onQuery(""); setFilter("Semua Film"); }}>Lihat semua</button>
+        <button onClick={() => { onQuery(""); setFilter("all"); }}>{t("cta.seeAll")}</button>
       </section>
       <div className="filter-row">
         {filters.map((item) => (
           <button
-            className={filter === item ? "active" : ""}
-            key={item}
-            onClick={() => setFilter(item)}
-            aria-pressed={filter === item}
+            className={filter === item.id ? "active" : ""}
+            key={item.id}
+            onClick={() => setFilter(item.id)}
+            aria-pressed={filter === item.id}
           >
-            {item}{item === "Watchlist" && watchlist.length > 0 ? ` (${watchlist.length})` : ""}
+            {t(item.label)}{item.id === "watchlist" && watchlist.length > 0 ? ` (${watchlist.length})` : ""}
           </button>
         ))}
       </div>
       {visibleMovies.length === 0 && term ? (
         <div className="empty-state">
           <span className="empty-heart"><Icon name="search" /></span>
-          <h3>Tidak ada film yang cocok</h3>
-          <p>Tidak ada hasil untuk "{query.trim()}". Coba kata kunci lain, atau bersihkan pencarian untuk melihat semua film.</p>
-          <button className="secondary-button" onClick={() => onQuery("")}>Bersihkan pencarian</button>
+          <h3>{t("home.emptySearchTitle")}</h3>
+          <p>{t("home.emptySearchBody", { query: query.trim() })}</p>
+          <button className="secondary-button" onClick={() => onQuery("")}>{t("nav.searchClear")}</button>
         </div>
-      ) : visibleMovies.length === 0 && filter === "Watchlist" ? (
+      ) : visibleMovies.length === 0 && filter === "watchlist" ? (
         <div className="empty-state">
           <span className="empty-heart"><HeartIcon filled={false} /></span>
-          <h3>Watchlist masih kosong</h3>
-          <p>Ketik ikon hati di poster film untuk menyimpannya ke sini.</p>
-          <button className="secondary-button" onClick={() => setFilter("Semua Film")}>Lihat semua film</button>
+          <h3>{t("home.emptyWatchlistTitle")}</h3>
+          <p>{t("home.emptyWatchlistBody")}</p>
+          <button className="secondary-button" onClick={() => setFilter("all")}>{t("cta.seeAllMovies")}</button>
         </div>
       ) : (
         <div className="movie-grid">
@@ -719,19 +759,19 @@ function Home({
             return (
               <div className="movie-card" key={movie.id}>
                 <button className="poster-wrap" onClick={() => openDetail(movie)}>
-                  <img src={movie.image} alt={`Poster ${movie.title}`} />
+                  <img src={movie.image} alt={t("poster.alt", { title: movie.title })} />
                   <span>{movie.tag}</span>
                 </button>
                 <button
                   className={`heart-button${saved ? " saved" : ""}`}
                   aria-pressed={saved}
-                  aria-label={saved ? `Hapus ${movie.title} dari watchlist` : `Tambah ${movie.title} ke watchlist`}
+                  aria-label={saved ? t("heart.remove", { title: movie.title }) : t("heart.add", { title: movie.title })}
                   onClick={() => toggleWatchlist(movie.id)}
                 >
                   <HeartIcon filled={saved} />
                 </button>
                 <h3>{movie.title}</h3>
-                <p>{movie.genre} · {movie.rating}{saved ? " · Diwatchlist" : ""}</p>
+                <p>{genreText(t, movie.genre)} · {movie.rating}{saved ? t("home.savedSuffix") : ""}</p>
               </div>
             );
           })}
@@ -742,15 +782,16 @@ function Home({
 }
 
 function StarPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const t = useT();
   return (
-    <div className="star-picker" role="radiogroup" aria-label="Beri penilaian">
+    <div className="star-picker" role="radiogroup" aria-label={t("stars.group")}>
       {[1, 2, 3, 4, 5].map((star) => (
         <button
           type="button"
           key={star}
           role="radio"
           aria-checked={value === star}
-          aria-label={`Beri ${star} bintang`}
+          aria-label={t("stars.item", { n: star })}
           className={star <= value ? "on" : ""}
           onClick={() => onChange(star)}
         >
@@ -770,6 +811,7 @@ function Reviews({
   reviews: Review[];
   onAdd: (review: Omit<Review, "id" | "date">) => void;
 }) {
+  const t = useT();
   const [author, setAuthor] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -780,7 +822,7 @@ function Reviews({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!author.trim() || !comment.trim()) {
-      setError("Nama dan ulasan wajib diisi.");
+      setError(t("reviews.error"));
       return;
     }
     onAdd({ movieId, author: author.trim(), rating, comment: comment.trim() });
@@ -793,37 +835,37 @@ function Reviews({
   return (
     <section className="booking-card review-card">
       <div className="section-heading compact">
-        <div><span className="eyebrow">ULASAN PENONTON</span><h2>Apa kata mereka</h2></div>
-        <span className="review-score">{list.length ? `${average.toFixed(1)} / 5` : "Belum ada"}</span>
+        <div><span className="eyebrow">{t("reviews.eyebrow")}</span><h2>{t("reviews.heading")}</h2></div>
+        <span className="review-score">{list.length ? `${average.toFixed(1)} / 5` : t("reviews.none")}</span>
       </div>
 
       <form className="review-form" onSubmit={submit}>
         <div className="review-form-head">
           <label>
-            Nama
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Nama kamu" maxLength={40} />
+            {t("reviews.name")}
+            <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t("reviews.namePlaceholder")} maxLength={40} />
           </label>
           <div className="review-rating-field">
-            <span>Penilaian</span>
+            <span>{t("reviews.rating")}</span>
             <StarPicker value={rating} onChange={setRating} />
           </div>
         </div>
         <label>
-          Ulasan
-          <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Ceritakan pengalaman menontonmu..." rows={3} maxLength={400} />
+          {t("reviews.comment")}
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("reviews.commentPlaceholder")} rows={3} maxLength={400} />
         </label>
         {error && <p className="review-error">{error}</p>}
         <div className="review-form-foot">
           <small>{comment.length}/400</small>
-          <button className="primary" type="submit">Kirim ulasan</button>
+          <button className="primary" type="submit">{t("reviews.submit")}</button>
         </div>
       </form>
 
       {list.length === 0 ? (
         <div className="empty-state">
           <span className="empty-heart">★</span>
-          <h3>Belum ada ulasan</h3>
-          <p>Jadilah penonton pertama yang memberikan ulasan untuk film ini.</p>
+          <h3>{t("reviews.emptyTitle")}</h3>
+          <p>{t("reviews.emptyBody")}</p>
         </div>
       ) : (
         <ul className="review-list">
@@ -833,11 +875,11 @@ function Reviews({
                 <span className="review-avatar">{review.author.charAt(0).toUpperCase()}</span>
                 <div>
                   <strong>{review.author}</strong>
-                  <span className="review-stars" aria-label={`Penilaian ${review.rating} dari 5`}>
+                  <span className="review-stars" aria-label={t("reviews.aria", { rating: review.rating })}>
                     {"★".repeat(review.rating)}<i>{"★".repeat(5 - review.rating)}</i>
                   </span>
                 </div>
-                <time>{review.date}</time>
+                <time>{relativeDateText(t, review.date)}</time>
               </div>
               <p>{review.comment}</p>
             </li>
@@ -863,32 +905,33 @@ function Detail({
   onAddReview: (review: Omit<Review, "id" | "date">) => void;
   city: City;
 }) {
+  const t = useT();
   const [date, setDate] = useState(0);
   const [time, setTime] = useState("14.10");
   return (
     <main className="content detail-page">
-      <button className="inline-back" onClick={() => go("home")}><Icon name="back" /> Kembali</button>
+      <button className="inline-back" onClick={() => go("home")}><Icon name="back" /> {t("label.back")}</button>
       <section className="detail-hero">
-        <img src={movie.image} alt={`Poster ${movie.title}`} />
+        <img src={movie.image} alt={t("poster.alt", { title: movie.title })} />
         <div>
           <span className="pill yellow">{movie.tag}</span>
           <h1>{movie.title}</h1>
-          <p className="muted">{movie.genre} · {movie.duration} · {movie.rating}</p>
+          <p className="muted">{genreText(t, movie.genre)} · {durationText(t, movie.duration)} · {movie.rating}</p>
           <p>{movie.synopsis}</p>
-          {movie.trailer && <a className="secondary-button" href={movie.trailer} target="_blank" rel="noreferrer">Nonton trailer</a>}
+          {movie.trailer && <a className="secondary-button" href={movie.trailer} target="_blank" rel="noreferrer">{t("detail.trailer")}</a>}
         </div>
       </section>
       <section className="booking-card">
-        <div className="section-heading compact"><div><span className="eyebrow">JADWAL</span><h2>Pilih waktu menonton</h2></div></div>
+        <div className="section-heading compact"><div><span className="eyebrow">{t("detail.scheduleEyebrow")}</span><h2>{t("detail.scheduleHeading")}</h2></div></div>
         <div className="date-row">
           {showDates.map((item, index) => (
-            <button key={item.day} className={date === index ? "active" : ""} onClick={() => setDate(index)}><strong>{item.day}</strong><span>{item.sub}</span></button>
+            <button key={item.day} className={date === index ? "active" : ""} onClick={() => setDate(index)}><strong>{item.day}</strong><span>{t(item.sub)}</span></button>
           ))}
         </div>
         <div className="cinema-schedule">
           <div><span className="cinema-logo">{cinemaLogo(movie.chain)}</span><div><h3>{cinemaFor(movie.chain, city.cinemas)}</h3><p>2D · {city.name}</p></div></div>
           <div className="time-row">
-            {["12.10", "14.10", "17.10"].map((value, index) => <button disabled={index === 2} className={time === value ? "active" : ""} onClick={() => setTime(value)} key={value}>{value}<small>{index === 2 ? "Penuh" : index === 1 ? "Sisa 10" : "Tersedia"}</small></button>)}
+            {["12.10", "14.10", "17.10"].map((value, index) => <button disabled={index === 2} className={time === value ? "active" : ""} onClick={() => setTime(value)} key={value}>{value}<small>{index === 2 ? t("detail.timeFull") : index === 1 ? t("detail.timeFew") : t("detail.timeAvailable")}</small></button>)}
           </div>
         </div>
         <button
@@ -898,7 +941,7 @@ function Detail({
             go("seats");
           }}
         >
-          Pilih kursi · {time}
+          {t("detail.pickSeat", { time })}
         </button>
       </section>
       <Reviews movieId={movie.id} reviews={reviews} onAdd={onAddReview} />
@@ -907,6 +950,7 @@ function Detail({
 }
 
 function Seats({ go, booking, setBooking, city }: { go: (screen: Screen) => void; booking: Booking; setBooking: (patch: Partial<Booking>) => void; city: City }) {
+  const t = useT();
   const [selected, setSelected] = useState<string[]>(booking.seats.length ? booking.seats : ["D8"]);
   const unavailable = ["A2", "A3", "B6", "C4", "C5", "D3", "E7", "F2"];
   const seats = useMemo(() => Array.from({ length: 48 }, (_, i) => `${String.fromCharCode(65 + Math.floor(i / 8))}${(i % 8) + 1}`), []);
@@ -914,19 +958,19 @@ function Seats({ go, booking, setBooking, city }: { go: (screen: Screen) => void
   const total = selected.length * TICKET_PRICE;
   return (
     <main className="content seats-page">
-      <div className="page-title"><button className="back-button" onClick={() => go("detail")}><Icon name="back" /></button><div><span className="eyebrow">{cinemaFor(booking.movie.chain, city.cinemas)}</span><h1>Pilih kursi</h1><p>{booking.movie.title} · {booking.date} · {booking.time} · Studio 2D</p></div></div>
+      <div className="page-title"><button className="back-button" onClick={() => go("detail")}><Icon name="back" /></button><div><span className="eyebrow">{cinemaFor(booking.movie.chain, city.cinemas)}</span><h1>{t("seats.heading")}</h1><p>{booking.movie.title} · {booking.date} · {booking.time} · Studio 2D</p></div></div>
       <section className="seat-panel">
-        <div className="screen"><span>Layar bioskop</span></div>
+        <div className="screen"><span>{t("seats.screen")}</span></div>
         <div className="seat-grid">
-          {seats.map((seat) => <button aria-label={`Kursi ${seat}`} disabled={unavailable.includes(seat)} className={selected.includes(seat) ? "selected" : ""} onClick={() => toggle(seat)} key={seat}>{seat}</button>)}
+          {seats.map((seat) => <button aria-label={t("seats.seatAria", { seat })} disabled={unavailable.includes(seat)} className={selected.includes(seat) ? "selected" : ""} onClick={() => toggle(seat)} key={seat}>{seat}</button>)}
         </div>
-        <div className="seat-legend"><span><i />Tersedia</span><span><i className="picked" />Pilihanmu</span><span><i className="taken" />Tidak tersedia</span></div>
+        <div className="seat-legend"><span><i />{t("seats.legendAvailable")}</span><span><i className="picked" />{t("seats.legendYours")}</span><span><i className="taken" />{t("seats.legendTaken")}</span></div>
       </section>
       <aside className="selection-summary">
-        <span className="eyebrow">PILIHANMU</span>
-        <h2>{selected.length ? selected.join(", ") : "Belum ada kursi"}</h2>
-        <p>{selected.length} tiket × {rupiah(TICKET_PRICE)}</p>
-        <div><span>Total</span><strong>{rupiah(total)}</strong></div>
+        <span className="eyebrow">{t("seats.summaryEyebrow")}</span>
+        <h2>{selected.length ? selected.join(", ") : t("seats.noSeat")}</h2>
+        <p>{t(selected.length === 1 ? "seats.countOne" : "seats.count", { n: selected.length, price: rupiah(TICKET_PRICE) })}</p>
+        <div><span>{t("label.total")}</span><strong>{rupiah(total)}</strong></div>
         <button
           className="primary wide"
           disabled={!selected.length}
@@ -935,7 +979,7 @@ function Seats({ go, booking, setBooking, city }: { go: (screen: Screen) => void
             go("checkout");
           }}
         >
-          Lanjut pembayaran
+          {t("seats.continue")}
         </button>
       </aside>
     </main>
@@ -955,31 +999,41 @@ function Checkout({
   onPaid: () => void;
   city: City;
 }) {
+  const t = useT();
   const [method, setMethod] = useState(booking.method);
   const seatCount = booking.seats.length;
   const subtotal = seatCount * TICKET_PRICE;
   const total = subtotal + SERVICE_FEE;
   return (
     <main className="content checkout-page">
-      <div className="page-title"><button className="back-button" onClick={() => go("seats")}><Icon name="back" /></button><div><span className="eyebrow">LANGKAH TERAKHIR</span><h1>Detail transaksi</h1></div></div>
+      <div className="page-title"><button className="back-button" onClick={() => go("seats")}><Icon name="back" /></button><div><span className="eyebrow">{t("checkout.eyebrow")}</span><h1>{t("checkout.heading")}</h1></div></div>
       <div className="checkout-grid">
         <section>
-          <div className="countdown">Selesaikan pembayaran dalam <strong>09:42</strong></div>
+          <div className="countdown">{t("checkout.countdown")} <strong>09:42</strong></div>
           <div className="order-movie">
-            <img src={booking.movie.image} alt={`Poster ${booking.movie.title}`} />
-            <div><h2>{booking.movie.title}</h2><p>{cinemaFor(booking.movie.chain, city.cinemas)}</p><p>{booking.date}, {booking.time} · Studio 2D · Kursi {booking.seats.join(", ")}</p></div>
+            <img src={booking.movie.image} alt={t("poster.alt", { title: booking.movie.title })} />
+            <div>
+              <h2>{booking.movie.title}</h2>
+              <p>{cinemaFor(booking.movie.chain, city.cinemas)}</p>
+              <p>{t("checkout.seatsLine", { date: booking.date, time: booking.time, seats: booking.seats.join(", ") })}</p>
+            </div>
           </div>
-          <h3 className="subheading">Metode pembayaran</h3>
+          <h3 className="subheading">{t("checkout.methodsHeading")}</h3>
           <div className="payment-list">
-            {["DANA", "GoPay", "OVO", "Kartu debit / kredit"].map((item) => <label className={method === item ? "active" : ""} key={item}><input type="radio" name="method" checked={method === item} onChange={() => setMethod(item)} /><span>{item}<small>{item === "DANA" ? "Saldo cukup" : "Pembayaran aman"}</small></span></label>)}
+            {paymentMethods.map((item) => (
+              <label className={method === item.id ? "active" : ""} key={item.id}>
+                <input type="radio" name="method" checked={method === item.id} onChange={() => setMethod(item.id)} />
+                <span>{t(item.label)}<small>{t(item.note)}</small></span>
+              </label>
+            ))}
           </div>
         </section>
         <aside className="price-card">
-          <span className="eyebrow">RINCIAN</span>
-          <h2>Total pembayaran</h2>
-          <div><span>Harga tiket ({seatCount})</span><strong>{rupiah(subtotal)}</strong></div>
-          <div><span>Biaya layanan</span><strong>{rupiah(SERVICE_FEE)}</strong></div>
-          <div className="total"><span>Total</span><strong>{rupiah(total)}</strong></div>
+          <span className="eyebrow">{t("checkout.detailEyebrow")}</span>
+          <h2>{t("checkout.totalHeading")}</h2>
+          <div><span>{t("checkout.ticketPrice", { n: seatCount })}</span><strong>{rupiah(subtotal)}</strong></div>
+          <div><span>{t("checkout.serviceFee")}</span><strong>{rupiah(SERVICE_FEE)}</strong></div>
+          <div className="total"><span>{t("label.total")}</span><strong>{rupiah(total)}</strong></div>
           <button
             className="primary wide"
             onClick={() => {
@@ -987,7 +1041,7 @@ function Checkout({
               onPaid();
             }}
           >
-            Bayar sekarang
+            {t("checkout.pay")}
           </button>
         </aside>
       </div>
@@ -1004,23 +1058,30 @@ function Tickets({
   tickets: Ticket[];
   openTicket: (ticket: Ticket) => void;
 }) {
+  const t = useT();
   return (
     <main className="content">
-      <div className="section-heading"><div><span className="eyebrow">TIKET SAYA</span><h1>Daftar transaksi</h1></div></div>
-      <div className="tabs"><button className="active">Akan datang</button><button>Riwayat transaksi</button></div>
+      <div className="section-heading"><div><span className="eyebrow">{t("tickets.eyebrow")}</span><h1>{t("tickets.heading")}</h1></div></div>
+      <div className="tabs"><button className="active">{t("tickets.tabUpcoming")}</button><button>{t("tickets.tabHistory")}</button></div>
       {tickets.length === 0 ? (
         <div className="empty-state">
           <span className="empty-heart">🎟</span>
-          <h3>Belum ada tiket</h3>
-          <p>Pilih film favoritmu di halaman utama, lalu selesaikan pembayaran. Tiketmu akan muncul di sini.</p>
-          <button className="secondary-button" onClick={() => go("home")}>Pilih film</button>
+          <h3>{t("tickets.emptyTitle")}</h3>
+          <p>{t("tickets.emptyBody")}</p>
+          <button className="secondary-button" onClick={() => go("home")}>{t("cta.pickMovie")}</button>
         </div>
       ) : (
         <div className="ticket-list">
           {tickets.map((ticket) => (
             <button className="ticket-card" key={ticket.id} onClick={() => openTicket(ticket)}>
-              <img src={ticket.image} alt={`Poster ${ticket.title}`} />
-              <div><span className="pill blue">AKAN DATANG</span><h2>{ticket.title}</h2><p>{ticket.cinema}</p><p>{ticket.date}, {ticket.time}</p><strong>Studio 2D · Kursi {ticket.seats.join(", ")}</strong></div>
+              <img src={ticket.image} alt={t("poster.alt", { title: ticket.title })} />
+              <div>
+                <span className="pill blue">{t("tickets.pill")}</span>
+                <h2>{ticket.title}</h2>
+                <p>{ticket.cinema}</p>
+                <p>{ticket.date}, {ticket.time}</p>
+                <strong>{t("ticket.seatsLine", { seats: ticket.seats.join(", ") })}</strong>
+              </div>
               <span className="ticket-arrow">›</span>
             </button>
           ))}
@@ -1031,14 +1092,15 @@ function Tickets({
 }
 
 function Cinemas({ city }: { city: City }) {
+  const t = useT();
   return (
     <main className="content">
-      <div className="section-heading"><div><span className="eyebrow">DI SEKITARMU</span><h1>Bioskop di {city.name}</h1></div></div>
+      <div className="section-heading"><div><span className="eyebrow">{t("cinemas.eyebrow")}</span><h1>{t("cinemas.heading", { city: city.name })}</h1></div></div>
       <div className="cinema-list">
         {city.cinemas.map((cinema) => (
           <button key={cinema.name}>
             <span className="cinema-logo">{cinema.chain}</span>
-            <div><h3>{cinema.name}</h3><p>{cinema.distance.toFixed(1)} km · Lihat jadwal film</p></div>
+            <div><h3>{cinema.name}</h3><p>{t("cinemas.schedule", { km: cinema.distance.toFixed(1) })}</p></div>
             <span>›</span>
           </button>
         ))}
@@ -1071,6 +1133,7 @@ function Admin({
     image: "",
   });
   const [error, setError] = useState("");
+  const t = useT();
 
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
@@ -1080,19 +1143,19 @@ function Admin({
     const duration = form.duration.trim();
     const synopsis = form.synopsis.trim();
     if (!title) {
-      setError("Judul film wajib diisi.");
+      setError(t("admin.errTitle"));
       return;
     }
     if (!duration) {
-      setError("Durasi wajib diisi.");
+      setError(t("admin.errDuration"));
       return;
     }
     if (!synopsis) {
-      setError("Sinopsis wajib diisi.");
+      setError(t("admin.errSynopsis"));
       return;
     }
     if (movies.some((movie) => movie.title.toLowerCase() === title.toLowerCase())) {
-      setError(`Film "${title}" sudah ada di daftar.`);
+      setError(t("admin.errDuplicate", { title }));
       return;
     }
 
@@ -1121,29 +1184,29 @@ function Admin({
     <main className="content">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">MODE ADMIN</span>
-          <h1>Kelola film</h1>
+          <span className="eyebrow">{t("admin.eyebrow")}</span>
+          <h1>{t("admin.heading")}</h1>
         </div>
-        <button onClick={onReset}>Reset daftar awal</button>
+        <button onClick={onReset}>{t("admin.reset")}</button>
       </div>
 
       <div className="admin-grid">
         <section className="admin-panel">
-          <h2 className="subheading">Tambah film baru</h2>
+          <h2 className="subheading">{t("admin.formHeading")}</h2>
           <form className="admin-form" onSubmit={submit}>
             <label>
-              Judul
-              <input value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder="Judul film" maxLength={80} />
+              {t("admin.fTitle")}
+              <input value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder={t("admin.pTitle")} maxLength={80} />
             </label>
             <div className="admin-row">
               <label>
-                Genre
+                {t("admin.fGenre")}
                 <select value={form.genre} onChange={(event) => update({ genre: event.target.value })}>
-                  {["Aksi", "Drama", "Komedi", "Animasi", "Horor", "Romansa", "Thriller"].map((item) => <option key={item}>{item}</option>)}
+                  {GENRE_OPTIONS.map((item) => <option key={item} value={item}>{genreText(t, item)}</option>)}
                 </select>
               </label>
               <label>
-                Jaringan
+                {t("admin.fChain")}
                 <select value={form.chain} onChange={(event) => update({ chain: event.target.value })}>
                   {["XXI", "Cinepolis"].map((item) => <option key={item}>{item}</option>)}
                 </select>
@@ -1151,57 +1214,57 @@ function Admin({
             </div>
             <div className="admin-row">
               <label>
-                Rating
+                {t("admin.fRating")}
                 <select value={form.rating} onChange={(event) => update({ rating: event.target.value })}>
                   {["SU", "R 13+", "R 17+"].map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
               <label>
-                Status
+                {t("admin.fTag")}
                 <select value={form.tag} onChange={(event) => update({ tag: event.target.value })}>
                   {["NOW SHOWING", "PRE-SALE"].map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
             </div>
             <label>
-              Durasi
-              <input value={form.duration} onChange={(event) => update({ duration: event.target.value })} placeholder="1 jam 50 menit" maxLength={30} />
+              {t("admin.fDuration")}
+              <input value={form.duration} onChange={(event) => update({ duration: event.target.value })} placeholder={t("admin.pDuration")} maxLength={30} />
             </label>
             <label>
-              Poster (URL gambar)
-              <input value={form.image} onChange={(event) => update({ image: event.target.value })} placeholder="https://... (opsional)" />
+              {t("admin.fImage")}
+              <input value={form.image} onChange={(event) => update({ image: event.target.value })} placeholder={t("admin.pImage")} />
             </label>
             <label>
-              Sinopsis
-              <textarea value={form.synopsis} onChange={(event) => update({ synopsis: event.target.value })} rows={3} maxLength={400} placeholder="Ringkasan cerita film" />
+              {t("admin.fSynopsis")}
+              <textarea value={form.synopsis} onChange={(event) => update({ synopsis: event.target.value })} rows={3} maxLength={400} placeholder={t("admin.pSynopsis")} />
             </label>
             {error && <p className="review-error">{error}</p>}
-            <button className="primary wide" type="submit">Tambah film</button>
+            <button className="primary wide" type="submit">{t("admin.submit")}</button>
           </form>
         </section>
 
         <section className="admin-panel">
-          <h2 className="subheading">Daftar film ({movies.length})</h2>
+          <h2 className="subheading">{t("admin.listHeading", { n: movies.length })}</h2>
           <ul className="admin-list">
             {movies.map((movie) => (
               <li key={movie.id}>
                 <img src={movie.image} alt="" />
                 <div>
                   <strong>{movie.title}</strong>
-                  <p>{movie.genre} · {movie.chain} · {movie.tag}</p>
+                  <p>{genreText(t, movie.genre)} · {movie.chain} · {movie.tag}</p>
                 </div>
                 <button
                   className="admin-remove"
                   onClick={() => onRemove(movie.id)}
-                  aria-label={`Hapus ${movie.title}`}
+                  aria-label={t("admin.removeAria", { title: movie.title })}
                 >
-                  Hapus
+                  {t("admin.remove")}
                 </button>
               </li>
             ))}
           </ul>
           {movies.length === 0 && (
-            <p className="admin-empty">Belum ada film. Tambahkan film pertama lewat formulir di samping.</p>
+            <p className="admin-empty">{t("admin.empty")}</p>
           )}
         </section>
       </div>
@@ -1210,31 +1273,48 @@ function Admin({
 }
 
 function Success({ go, ticket }: { go: (screen: Screen) => void; ticket: Ticket | null }) {
+  const t = useT();
   if (!ticket) {
     return (
       <main className="success-page">
         <div className="success-check">🎟</div>
-        <span className="eyebrow">BELUM ADA TIKET</span>
-        <h1>Belum ada transaksi</h1>
-        <p>Tiketmu akan muncul di sini setelah kamu menyelesaikan pembayaran.</p>
-        <div className="success-actions"><button className="primary" onClick={() => go("home")}>Pilih film</button></div>
+        <span className="eyebrow">{t("success.noneEyebrow")}</span>
+        <h1>{t("success.noneHeading")}</h1>
+        <p>{t("success.noneBody")}</p>
+        <div className="success-actions"><button className="primary" onClick={() => go("home")}>{t("cta.pickMovie")}</button></div>
       </main>
     );
   }
   return (
     <main className="success-page">
       <div className="success-check">✓</div>
-      <span className="eyebrow">TRANSAKSI BERHASIL</span>
-      <h1>Pembayaran berhasil!</h1>
-      <p>Tiketmu sudah siap. Selamat menonton!</p>
+      <span className="eyebrow">{t("success.eyebrow")}</span>
+      <h1>{t("success.heading")}</h1>
+      <p>{t("success.body")}</p>
       <div className="digital-ticket">
-        <div className="ticket-info"><img src={ticket.image} alt={`Poster ${ticket.title}`} /><div><h2>{ticket.title}</h2><p>{ticket.cinema}</p><p>{ticket.date} · {ticket.time}</p><strong>Studio 2D · Kursi {ticket.seats.join(", ")}</strong></div></div>
+        <div className="ticket-info">
+          <img src={ticket.image} alt={t("poster.alt", { title: ticket.title })} />
+          <div>
+            <h2>{ticket.title}</h2>
+            <p>{ticket.cinema}</p>
+            <p>{ticket.date} · {ticket.time}</p>
+            <strong>{t("ticket.seatsLine", { seats: ticket.seats.join(", ") })}</strong>
+          </div>
+        </div>
         <div className="perforation" />
-        <img className="qr" src={`${A}/5af46.png`} alt="QR tiket masuk studio" />
-        <small>Tunjukkan QR ini di pintu masuk studio</small>
-        <div className="transaction"><span>ID Transaksi</span><strong>{ticket.id}</strong><span>Metode</span><strong>{ticket.method}</strong></div>
+        <img className="qr" src={`${A}/5af46.png`} alt={t("success.qrAlt")} />
+        <small>{t("success.qrHint")}</small>
+        <div className="transaction">
+          <span>{t("success.txId")}</span>
+          <strong>{ticket.id}</strong>
+          <span>{t("success.method")}</span>
+          <strong>{paymentLabel(t, ticket.method)}</strong>
+        </div>
       </div>
-      <div className="success-actions"><button className="primary" onClick={() => go("tickets")}>Lihat tiket saya</button><button className="secondary-button" onClick={() => go("home")}>Kembali ke home</button></div>
+      <div className="success-actions">
+        <button className="primary" onClick={() => go("tickets")}>{t("success.viewTickets")}</button>
+        <button className="secondary-button" onClick={() => go("home")}>{t("success.backHome")}</button>
+      </div>
     </main>
   );
 }
