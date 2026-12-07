@@ -209,6 +209,7 @@ const id = {
   "admin.errDuration": "Durasi wajib diisi.",
   "admin.errSynopsis": "Sinopsis wajib diisi.",
   "admin.errDuplicate": 'Film "{title}" sudah ada di daftar.',
+  "admin.errSave": "Film gagal disimpan. Periksa koneksi internet, lalu coba lagi.",
 
   // Halaman berhasil
   "success.noneEyebrow": "BELUM ADA TIKET",
@@ -431,6 +432,7 @@ const en: Record<StringKey, string> = {
   "admin.errDuration": "Duration is required.",
   "admin.errSynopsis": "Synopsis is required.",
   "admin.errDuplicate": 'Movie "{title}" is already in the list.',
+  "admin.errSave": "The movie could not be saved. Check your internet connection and try again.",
 
   "success.noneEyebrow": "NO TICKETS YET",
   "success.noneHeading": "No transactions yet",

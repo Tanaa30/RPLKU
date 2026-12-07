@@ -1,5 +1,6 @@
 import { FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { durationText, genreText, GENRE_OPTIONS, paymentLabel, relativeDateText, useLang, useT, type StringKey } from "./i18n";
+import { deleteMovie, fetchMovies, resetMovies as resetMoviesRemote, saveMovie } from "./supabase";
 
 const A = "/assets";
 
@@ -16,7 +17,7 @@ type Screen =
   | "success"
   | "admin";
 
-type Movie = {
+export type Movie = {
   id: string;
   title: string;
   image: string;
@@ -1117,9 +1118,9 @@ function Admin({
   go,
 }: {
   movies: Movie[];
-  onAdd: (movie: Movie) => void;
-  onRemove: (id: string) => void;
-  onReset: () => void;
+  onAdd: (movie: Movie) => Promise<boolean>;
+  onRemove: (id: string) => Promise<boolean>;
+  onReset: () => Promise<boolean>;
   go: (screen: Screen) => void;
 }) {
   const [form, setForm] = useState({
@@ -1137,7 +1138,7 @@ function Admin({
 
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const title = form.title.trim();
     const duration = form.duration.trim();
@@ -1165,7 +1166,7 @@ function Admin({
     let id = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     if (!id || movies.some((movie) => movie.id === id)) id = `film-${Date.now()}`;
 
-    onAdd({
+    const saved = await onAdd({
       id,
       title,
       image: form.image.trim() || `${A}/2860f.png`,
@@ -1176,6 +1177,10 @@ function Admin({
       duration,
       synopsis,
     });
+    if (!saved) {
+      setError(t("admin.errSave"));
+      return;
+    }
     setForm((current) => ({ ...current, title: "", duration: "", synopsis: "", image: "" }));
     setError("");
   };
@@ -1187,7 +1192,7 @@ function Admin({
           <span className="eyebrow">{t("admin.eyebrow")}</span>
           <h1>{t("admin.heading")}</h1>
         </div>
-        <button onClick={onReset}>{t("admin.reset")}</button>
+        <button onClick={() => { void onReset(); }}>{t("admin.reset")}</button>
       </div>
 
       <div className="admin-grid">
@@ -1255,7 +1260,7 @@ function Admin({
                 </div>
                 <button
                   className="admin-remove"
-                  onClick={() => onRemove(movie.id)}
+                  onClick={() => { void onRemove(movie.id); }}
                   aria-label={t("admin.removeAria", { title: movie.title })}
                 >
                   {t("admin.remove")}
@@ -1335,7 +1340,8 @@ export default function App() {
   });
   const city = CITIES.find((item) => item.id === cityId) ?? CITIES[0];
   // Daftar film kini state, bukan konstanta module, supaya panel admin bisa
-  // menambah dan menghapus film. Nilai awalnya dimuat dari localStorage.
+  // menambah dan menghapus film. Nilai awalnya dimuat dari localStorage sebagai
+  // salinan cadangan, lalu diganti dengan data terbaru dari Supabase.
   const [movies, setMovies] = useState<Movie[]>(loadMovies);
   // Status admin hanya berlaku selama sesi; tombol Keluar melepaskannya.
   const [isAdmin, setIsAdmin] = useState(false);
@@ -1383,6 +1389,21 @@ export default function App() {
     localStorage.setItem(MOVIES_KEY, JSON.stringify(movies));
   }, [movies]);
 
+  // Ambil daftar film terbaru dari Supabase begitu aplikasi dibuka, supaya
+  // film yang ditambah lewat panel admin terlihat oleh semua pengguna, bukan
+  // hanya browser admin itu sendiri. Kalau Supabase belum dikonfigurasi atau
+  // tidak terjangkau, fetchMovies mengembalikan null dan aplikasi tetap
+  // memakai salinan lokal persis seperti sebelumnya.
+  useEffect(() => {
+    let alive = true;
+    fetchMovies(seedMovies).then((remote) => {
+      if (alive && remote) setMovies(remote);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => {
     localStorage.setItem(CITY_KEY, cityId);
   }, [cityId]);
@@ -1403,9 +1424,26 @@ export default function App() {
     if (value.trim() && screen !== "home") setScreen("home");
   };
 
-  const addMovie = (movie: Movie) => setMovies((current) => [movie, ...current]);
-  const removeMovie = (id: string) => setMovies((current) => current.filter((item) => item.id !== id));
-  const resetMovies = () => setMovies(seedMovies);
+  // Semua aksi admin menulis ke Supabase lebih dulu; state hanya diperbarui
+  // kalau tulisannya berhasil. Nilai boolean hasilnya dipakai panel admin
+  // untuk menampilkan pesan galat alih-alih menganggap film sudah tersimpan.
+  const addMovie = async (movie: Movie) => {
+    if (!(await saveMovie(movie))) return false;
+    setMovies((current) => [movie, ...current]);
+    return true;
+  };
+
+  const removeMovie = async (id: string) => {
+    if (!(await deleteMovie(id))) return false;
+    setMovies((current) => current.filter((item) => item.id !== id));
+    return true;
+  };
+
+  const resetMovies = async () => {
+    if (!(await resetMoviesRemote(seedMovies))) return false;
+    setMovies(seedMovies);
+    return true;
+  };
 
   // Panel admin dibuka lewat nomor khusus pada form login.
   const handleAdmin = () => {
